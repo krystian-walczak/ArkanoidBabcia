@@ -30,6 +30,9 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
     & $godot --headless --path . --import                                  # after adding assets or a class_name
     & $godot --headless --path . --script res://tests/run_tests.gd        # simulation and data tests, exit code 0 = pass
     & $godot --headless --path . --script res://tests/gm_test.gd          # real scene, keys, mouse, Game Master
+    & $godot --headless --path . --script res://tools/make_dev_photos.gd   # fill dev_photos/ (not in Git)
+    & $godot --headless --path . --script res://tests/photo_test.gd       # photos, saving, Album; needs a build first
+    & $godot --path . --script res://tests/photo_screens.gd -- C:/some/folder 1920x1080   # reward, Album, effects.png
     & $godot --path . --script res://tests/screenshots.gd -- C:/some/folder 1920x1080
     & $godot --path . --script res://tests/benchmark.gd                   # frame times, run it alone
     & $godot --path .                                                      # play
@@ -70,10 +73,15 @@ Save writes `data/tuning.cfg` in development, or `tuning.cfg` beside the .exe, w
 Every new feature adds its tuning values and a way to trigger it here. Never ship `gamemaster.txt`.
 Tests that open the real scene must set `main.save.path` first, or they overwrite the player's save.
 
+Tests that open the real scene also set `main.pictures_folder` and `main.wallpaper_arguments = ["--check"]`,
+so they never touch the real Pictures folder or wallpaper.
+
 ## Conventions
 
 - Tabs, static types everywhere, `snake_case` files.
 - Gameplay runs in `_process` with sub-steps, never `_physics_process`.
+- The reveal photo goes only into the shader parameter, never into the TextureRect itself: the node's
+  filter would win and disable the mipmaps that hide the photo.
 - Simulation uses floats; snap to pixels only when drawing.
 - No magic gameplay numbers in code: they go in `core/tuning.gd`. An `@export_range` value there
   gets a Game Master slider automatically.

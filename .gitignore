@@ -11,3 +11,6 @@
 # Build output
 /build/
 /release/
+
+# Generated test photos
+/dev_photos/

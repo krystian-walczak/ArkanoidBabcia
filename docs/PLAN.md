@@ -1,6 +1,6 @@
 # Plan
 
-Status: milestone 4 done, waiting for the user to review docs/levels.png.
+Status: milestone 5 done, levels approved by the user. Next: milestone 6.
 
 ## Decisions
 
@@ -48,6 +48,10 @@ cursor. Tune at milestone 2; fall back to a confined hidden cursor if it feels w
 - Losing the last ball in play clears negative effects. A new level clears everything.
 - Later levels: ball speed grows 0.6% per level up to level 30; bad capsules start at none on level 1
   and reach their full share on level 12.
+- Reward screen: the photo is full screen first, then shrinks to make room for the bar, so nothing covers it.
+- Wallpaper: `tapeta.exe` (tools/tapeta.cs, compiled by the release script) sets a PNG made for the primary
+  screen, whole photo over a blurred fill. Only the newest copy is kept in `%APPDATA%/ArkanoidBabcia/tapeta`.
+- Album: 6 photos per page, each photo once. The placeholder and damaged files cannot be saved.
 - Timers stand still while the ball waits on the paddle after a lost life.
 - With at most 6 bricks left and 12 s without a hit: first a laser capsule drops, next time a brick breaks.
 - Capsule labels are drawn behind the ball and the capsules.
@@ -66,7 +70,7 @@ Clarity follows the share of destroyed bricks: vague up to 50%, recognisable at 
    "Ustaw jako tapetę" stay hidden until milestone 5. STOP.
 3. [x] Power-ups, brick types, help for the last bricks, difficulty menu, autosave. Game Master: trigger any power-up.
 4. [x] 30 levels, Game Master level picker, validator, autoplay bot clears each one, contact sheet. STOP.
-5. [ ] All reveal effects, photo pipeline, captions, Album, saving, wallpaper, HEIC script.
+5. [x] All reveal effects, photo pipeline, captions, Album, saving, wallpaper, HEIC script.
 6. [ ] Endless generator with 1000+ checked levels, visual polish, settings.
 7. [ ] Screenshots at all four resolutions, full test run, README, CZYTAJ.txt, release.
 

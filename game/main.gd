@@ -1,7 +1,7 @@
 extends Node
 ## Connects input, simulation, drawing, screens and the Game Master panel.
 
-enum State { MENU, PLAYING, PAUSED, LOST, WINNING, REWARD }
+enum State { MENU, PLAYING, PAUSED, LOST, WINNING, REWARD, ALBUM }
 
 const GAME_SIZE := Vector2(640, 360)
 const MAX_FRAME := 0.05
@@ -10,6 +10,7 @@ const SHIPPED_TUNING := "res://data/tuning.cfg"
 const LEVEL_DIR := "res://data/levels/"
 const TEST_LEVEL := "res://data/test_level.txt"
 const MESSAGE_TIME := 2.2
+const PRAISE: Array[String] = ["Brawo, Babciu!", "Wspaniale, Babciu!", "Cudownie, Babciu!", "Pięknie, Babciu!"]
 const DIFFICULTIES: Array[String] = ["Łatwy", "Normalny", "Trudny"]
 
 var tuning := Tuning.new()
@@ -18,6 +19,11 @@ var save := SaveGame.new()
 ## The level being played. The brick test level is not part of the progress.
 var level_index := 0
 var testing := false
+var library: PhotoLibrary
+## Tests set these to keep away from the real folders and the real wallpaper.
+var photo_folder := ""
+var pictures_folder := ""
+var wallpaper_arguments: PackedStringArray = []
 var state := State.MENU
 var pause_on_focus_loss := true
 var gm_enabled := false
@@ -43,6 +49,15 @@ var _clarity := 0.0
 var _brightness := 0.5
 var _win_time := 0.0
 var _levels: Array[String] = []
+## The photo on screen, and whether its texture has arrived.
+var _photo_id := PhotoLibrary.PLACEHOLDER
+var _photo_ready := false
+var _effect := 0
+var _photo_shift := 0.0
+var _album_page := 0
+var _album_photo := false
+var _saving := -1
+var _saving_result := {}
 var _message := ""
 var _message_good := true
 var _message_time := 0.0
@@ -61,13 +76,20 @@ func _ready() -> void:
 			_levels.append(file)
 	_levels.sort()
 	save.load_game()
+	library = PhotoLibrary.new((load("res://assets/placeholder.png") as Texture2D).get_image())
+	if photo_folder == "":
+		# Development never touches the real folder.
+		photo_folder = ProjectSettings.globalize_path("res://dev_photos") if OS.has_feature("editor") else _beside_exe("zdjecia")
+	if pictures_folder == "":
+		pictures_folder = OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+	library.open(photo_folder)
 	_build_scene()
 	gm.set_difficulty(save.difficulty)
 	level_index = save.level
-	start_level()
-	_set_state(State.MENU)
 	get_window().size_changed.connect(_layout)
 	_layout()
+	start_level()
+	_set_state(State.MENU)
 
 
 func _beside_exe(file: String) -> String:
@@ -94,12 +116,14 @@ func _build_scene() -> void:
 	add_child(viewport)
 
 	var back := _layer(-1)
-	_photo_material.shader = load("res://photos/reveal_blur.gdshader")
+	_photo_material.shader = load("res://photos/reveal.gdshader")
 	_photo.material = _photo_material
+	# Never put the photo itself here: the filter of this node would replace the one in the
+	# shader, and without mipmaps the hidden photo stays far too sharp.
+	_photo.texture = PlaceholderTexture2D.new()
 	_photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back.add_child(_photo)
-	_set_photo((load("res://assets/placeholder.png") as Texture2D).get_image())
 
 	var middle := _layer(0)
 	_game_picture.texture = viewport.get_texture()
@@ -116,6 +140,7 @@ func _build_scene() -> void:
 	front.add_child(screens)
 	screens.move_texts_to(back)
 	screens.chosen.connect(_on_chosen)
+	screens.photo_chosen.connect(_on_photo_chosen)
 	sfx.tuning = tuning
 	add_child(sfx)
 
@@ -137,11 +162,43 @@ func _layer(index: int) -> CanvasLayer:
 	return layer
 
 
-func _set_photo(image: Image) -> void:
-	image.generate_mipmaps()
-	var texture := ImageTexture.create_from_image(image)
-	_photo.texture = texture
-	_photo_material.set_shader_parameter("photo", texture)
+func _screen_size() -> Vector2i:
+	return get_window().size.max(Vector2i(320, 180))
+
+
+## Shows a photo as soon as it is loaded. Until then the background stays dark.
+func _show_photo(id: int, effect: int) -> void:
+	_photo_id = id
+	_photo_ready = false
+	_effect = effect
+	_photo_material.set_shader_parameter("effect", effect)
+	library.request(id, _screen_size())
+	_take_photo()
+
+
+func _take_photo() -> void:
+	if _photo_ready:
+		return
+	var texture := library.texture(_photo_id, _screen_size())
+	_photo.visible = texture != null
+	if texture:
+		_photo_ready = true
+		_photo_material.set_shader_parameter("photo", texture)
+
+
+func _preload_next() -> void:
+	var next := library.photo_for(level_index + 1)
+	library.keep_only([_photo_id, library.photo_for(level_index), next], _screen_size())
+	library.request(next, _screen_size())
+
+
+## Moves the photo up on the reward screen, so that the bar never covers it.
+func _place_photo() -> void:
+	var window := Vector2(_screen_size())
+	var free := window.y - screens.bar_height()
+	var scale := lerpf(1.0, (free - window.y * 0.02) / window.y, _photo_shift)
+	_photo.size = window * scale
+	_photo.position = Vector2((window.x - _photo.size.x) * 0.5, window.y * 0.01 * _photo_shift).round()
 
 
 func _layout() -> void:
@@ -150,15 +207,16 @@ func _layout() -> void:
 	_game_rect = Rect2(((window - GAME_SIZE * factor) * 0.5).floor(), GAME_SIZE * factor)
 	_game_picture.position = _game_rect.position
 	_game_picture.size = _game_rect.size
-	var photo_size := _photo.texture.get_size()
-	var fit := photo_size * minf(window.x / photo_size.x, window.y / photo_size.y)
-	_photo.position = ((window - fit) * 0.5).floor()
-	_photo.size = fit
+	_place_photo()
 	_gm_tag.add_theme_font_override("font", _font)
 	_gm_tag.add_theme_font_size_override("font_size", maxi(12, roundi(22 * window.y / 1080.0)))
 	_gm_tag.position = Vector2(_game_rect.position.x + 12 * factor, _game_rect.end.y - 14 * factor)
 	screens.layout(window, _game_rect, _font)
 	gm.layout(window, _font)
+	if library.texture(_photo_id, _screen_size()) == null:
+		_show_photo(_photo_id, _effect)
+	if state == State.ALBUM and not _album_photo:
+		_open_album()
 	_border.queue_redraw()
 
 
@@ -191,10 +249,15 @@ func start_level() -> void:
 	_clarity = tuning.clarity(0.0)
 	_brightness = tuning.photo_brightness
 	_mouse_move = 0.0
+	var index := 0 if testing else level_index
+	_show_photo(library.photo_for(index), library.effect_for(index))
+	_preload_next()
 
 
 func _set_state(next: State) -> void:
 	state = next
+	_photo_shift = 0.0
+	_album_photo = false
 	match next:
 		State.MENU:
 			screens.open("menu", {"started": save.level > 0, "difficulty": DIFFICULTIES[save.difficulty]})
@@ -203,7 +266,10 @@ func _set_state(next: State) -> void:
 		State.LOST:
 			screens.open("lost")
 		State.REWARD:
-			screens.open("reward", {"caption": "Tu będzie rodzinne zdjęcie"})
+			screens.open("reward", {"title": PRAISE[level_index % PRAISE.size()], "caption": library.caption(_photo_id),
+				"can_save": library.original(_photo_id) != ""})
+		State.ALBUM:
+			_open_album()
 		_:
 			screens.open("")
 	_win_time = 0.0
@@ -256,6 +322,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_state(State.PAUSED)
 		elif state == State.PAUSED:
 			_set_state(State.PLAYING)
+		elif state == State.ALBUM:
+			_on_chosen("album" if _album_photo else "menu")
 	elif event.is_action_pressed("primary") and state == State.PLAYING and not gm.visible:
 		sim.primary()
 
@@ -278,6 +346,11 @@ func _process(delta: float) -> void:
 		if _win_time >= REWARD_DELAY:
 			_set_state(State.REWARD)
 	view.animate(dt)
+	if library.poll():
+		_take_photo()
+		if state == State.ALBUM and not _album_photo:
+			_open_album()
+	_finish_saving()
 	_update_photo(minf(delta, MAX_FRAME))
 	_update_hud()
 
@@ -364,13 +437,16 @@ func _show_message(text: String, good: bool) -> void:
 
 
 func _update_photo(dt: float) -> void:
-	var won := state == State.WINNING or state == State.REWARD
+	var won := state == State.WINNING or state == State.REWARD or state == State.ALBUM
 	var blend := 1.0 - exp(-tuning.reveal_smoothing * dt)
 	_clarity = lerpf(_clarity, 1.0 if won else tuning.clarity(sim.progress()), blend)
 	_brightness = lerpf(_brightness, 1.0 if won else tuning.photo_brightness, blend)
-	if state == State.REWARD:
+	if state == State.REWARD or state == State.ALBUM:
 		_clarity = 1.0
 		_brightness = 1.0
+		if _photo_shift < 1.0:
+			_photo_shift = 1.0 if _album_photo else minf(_photo_shift + dt * 3.0, 1.0)
+	_place_photo()
 	_photo_material.set_shader_parameter("clarity", _clarity if gm.clarity_preview < 0.0 else gm.clarity_preview)
 	_photo_material.set_shader_parameter("brightness", _brightness)
 	_game_picture.visible = not won
@@ -412,6 +488,13 @@ func _on_chosen(action: String) -> void:
 			_set_state(State.PLAYING)
 		"resume":
 			_set_state(State.PLAYING)
+		"album":
+			_set_state(State.ALBUM)
+		"album_back", "album_forward":
+			_album_page += 1 if action == "album_forward" else -1
+			_open_album()
+		"save_photo", "wallpaper":
+			_start_saving(action == "wallpaper")
 		"difficulty":
 			screens.open("difficulty")
 		"easy", "normal", "hard":
@@ -427,6 +510,67 @@ func _on_chosen(action: String) -> void:
 			_set_state(State.MENU)
 		"quit":
 			get_tree().quit()
+
+
+## Photos of completed levels, each photo once.
+func _album_ids() -> Array[int]:
+	var ids: Array[int] = []
+	for i in save.unlocked:
+		var id := library.photo_for(i)
+		if id not in ids:
+			ids.append(id)
+	return ids
+
+
+func _open_album() -> void:
+	var ids := _album_ids()
+	var pages := maxi(1, ceili(float(ids.size()) / Screens.PER_PAGE))
+	_album_page = posmod(_album_page, pages)
+	var pictures: Array = []
+	for id in ids.slice(_album_page * Screens.PER_PAGE, (_album_page + 1) * Screens.PER_PAGE):
+		library.request(id, PhotoLibrary.THUMBNAIL)
+		pictures.append(library.texture(id, PhotoLibrary.THUMBNAIL))
+	screens.open("album", {"pictures": pictures, "pages": pages})
+
+
+func _on_photo_chosen(at: int) -> void:
+	sfx.play("click")
+	_album_photo = true
+	var id := _album_ids()[_album_page * Screens.PER_PAGE + at]
+	library.keep_only([id], _screen_size())
+	_show_photo(id, 0)
+	screens.open("reward", {"caption": library.caption(_photo_id), "can_save": library.original(_photo_id) != "", "album": true})
+
+
+## Saving runs on a worker thread, so the game never freezes.
+func _start_saving(wallpaper: bool) -> void:
+	if _saving != -1:
+		return
+	screens.set_status("Chwileczkę...", true)
+	var id := _photo_id
+	var screen := DisplayServer.screen_get_size(DisplayServer.get_primary_screen()).max(Vector2i(640, 360))
+	_saving = WorkerThreadPool.add_task(func() -> void:
+		if wallpaper:
+			var helper := ProjectSettings.globalize_path("res://release/ArkanoidBabcia/tapeta.exe") if OS.has_feature("editor") \
+				else _beside_exe("tapeta.exe")
+			_saving_result = PhotoExport.set_wallpaper(library.composed(id, screen), helper,
+				ProjectSettings.globalize_path("user://tapeta"), wallpaper_arguments)
+		else:
+			_saving_result = PhotoExport.save_copy(library.original(id), pictures_folder))
+
+
+func _finish_saving() -> void:
+	if _saving != -1 and WorkerThreadPool.is_task_completed(_saving):
+		WorkerThreadPool.wait_for_task_completion(_saving)
+		_saving = -1
+		screens.set_status(_saving_result.text, _saving_result.ok)
+		sfx.play("good" if _saving_result.ok else "bad")
+
+
+func _exit_tree() -> void:
+	if _saving != -1:
+		WorkerThreadPool.wait_for_task_completion(_saving)
+	library.finish()
 
 
 func _on_gm_command(id: String) -> void:
@@ -458,6 +602,8 @@ func _on_gm_command(id: String) -> void:
 			level_index = maxi(level_index + (1 if id == "next" else -1), 0)
 			start_level()
 			_set_state(State.PLAYING)
+		"effect":
+			_show_photo(_photo_id, (_effect + 1) % PhotoLibrary.EFFECTS)
 		"test":
 			testing = true
 			start_level()

@@ -3,6 +3,9 @@ extends Control
 ## HUD and full-screen menus in native resolution. Sizes are given for 1080p and scaled.
 
 signal chosen(action: String)
+signal photo_chosen(position: int)
+
+const PER_PAGE := 6
 
 const TEXT := Color("fff8e8")
 const INK := Color("0a0a18")
@@ -18,6 +21,8 @@ var _level_label := Label.new()
 var _score_label := Label.new()
 var _hint := Label.new()
 var _message := Label.new()
+var _status: Label
+var _bar: PanelContainer
 
 
 func _ready() -> void:
@@ -86,7 +91,9 @@ func open(kind: String, data: Dictionary = {}) -> void:
 	match kind:
 		"menu":
 			_card("Arkanoid Babci", 110, "", [["Graj dalej" if data.get("started", false) else "Graj", "play"],
-				["Poziom trudności: %s" % data.get("difficulty", ""), "difficulty"], ["Koniec", "quit"]])
+				["Poziom trudności: %s" % data.get("difficulty", ""), "difficulty"], ["Album ze zdjęciami", "album"], ["Koniec", "quit"]])
+		"album":
+			_album()
 		"difficulty":
 			_card("Poziom trudności", 84, "", [["Łatwy", "easy"], ["Normalny", "normal"], ["Trudny", "hard"]])
 		"pause":
@@ -94,7 +101,7 @@ func open(kind: String, data: Dictionary = {}) -> void:
 		"lost":
 			_card("Ojej!", 96, "Nic nie szkodzi, spróbujmy jeszcze raz.", [["Jeszcze raz", "retry"], ["Menu główne", "menu"]])
 		"reward":
-			_reward(data.get("caption", ""))
+			_reward()
 
 
 func _card(title: String, title_size: int, message: String, buttons: Array) -> void:
@@ -124,29 +131,110 @@ func _card(title: String, title_size: int, message: String, buttons: Array) -> v
 		box.add_child(b)
 
 
-## A low bar, so the photo stays visible.
-func _reward(caption: String) -> void:
-	var panel := PanelContainer.new()
-	panel.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
-	panel.grow_vertical = GROW_DIRECTION_BEGIN
-	_content.add_child(panel)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", _px(40))
-	panel.add_child(row)
-	var texts := VBoxContainer.new()
-	texts.size_flags_horizontal = SIZE_EXPAND_FILL
+## A bar below the photo. The photo itself moves up, so nothing covers it.
+func _reward() -> void:
+	_bar = PanelContainer.new()
+	_bar.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	_bar.grow_vertical = GROW_DIRECTION_BEGIN
+	_content.add_child(_bar)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", _px(14))
+	_bar.add_child(box)
+	var texts := HBoxContainer.new()
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(texts)
-	var title := _label("Brawo, Babciu!", 80, Color("ffd23f"))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	texts.add_child(title)
-	if caption != "":
-		var line := _label(caption, 44, TEXT)
-		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		texts.add_child(line)
-	var next := _button("Następny poziom", "next", true)
-	next.size_flags_vertical = SIZE_SHRINK_CENTER
-	row.add_child(next)
+	texts.add_theme_constant_override("separation", _px(40))
+	box.add_child(texts)
+	if _data.get("title", "") != "":
+		texts.add_child(_label(_data.title, 64, Color("ffd23f")))
+	_status = _label("", 46, TEXT)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.max_lines_visible = 2
+	_status.custom_minimum_size.y = _px(112)
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_status.clip_text = false
+	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_status.size_flags_horizontal = SIZE_EXPAND_FILL
+	texts.add_child(_status)
+	_write_status(_data.get("caption", ""))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", _px(30))
+	box.add_child(row)
+	if _data.get("can_save", false):
+		row.add_child(_bar_button("Zapisz zdjęcie", "save_photo", 480, 48))
+		row.add_child(_bar_button("Ustaw jako tapetę", "wallpaper", 560, 48))
+	if _data.get("album", false):
+		row.add_child(_bar_button("Wróć do albumu", "album", 640, 58))
+	else:
+		row.add_child(_bar_button("Następny poziom", "next", 640, 58))
+
+
+func _bar_button(text: String, action: String, width: int, font_size: int) -> Button:
+	var b := _button(text, action, false)
+	b.custom_minimum_size = Vector2(_px(width), _px(110))
+	b.add_theme_font_size_override("font_size", _px(font_size))
+	return b
+
+
+## Shows the result of saving next to the title.
+func set_status(text: String, good: bool) -> void:
+	if is_instance_valid(_status):
+		_write_status(text)
+		_status.add_theme_color_override("font_color", Color("b8ffd0") if good else Color("ffc070"))
+
+
+## Long captions take two lines in slightly smaller letters.
+func _write_status(text: String) -> void:
+	_status.text = text
+	_status.add_theme_font_size_override("font_size", _px(46 if text.length() <= 42 else 38))
+
+
+## Height of the bar on the photo screens.
+func bar_height() -> float:
+	return _bar.get_combined_minimum_size().y if is_instance_valid(_bar) and _kind == "reward" else 0.0
+
+
+func _album() -> void:
+	var back := ColorRect.new()
+	back.color = Color("141a34")
+	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_content.add_child(back)
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", _px(26))
+	_content.add_child(box)
+	box.add_child(_label("Album", 84, Color("ffd23f")))
+	var pictures: Array = _data.get("pictures", [])
+	if pictures.is_empty():
+		box.add_child(_label("Ukończ pierwszy poziom,\naby odkryć pierwsze zdjęcie.", 56, TEXT))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", _px(34))
+	grid.add_theme_constant_override("v_separation", _px(26))
+	box.add_child(grid)
+	for i in pictures.size():
+		var b := Button.new()
+		b.focus_mode = FOCUS_NONE
+		b.custom_minimum_size = Vector2(_px(520), _px(306))
+		b.icon = pictures[i]
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if pictures[i] == null:
+			b.text = "Chwileczkę..."
+		b.pressed.connect(func() -> void: photo_chosen.emit(i))
+		grid.add_child(b)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", _px(30))
+	box.add_child(row)
+	var pages: int = _data.get("pages", 1)
+	if pages > 1:
+		row.add_child(_bar_button("< Wstecz", "album_back", 380, 50))
+	row.add_child(_bar_button("Menu główne", "menu", 560, 54))
+	if pages > 1:
+		row.add_child(_bar_button("Dalej >", "album_forward", 380, 50))
 
 
 func _px(value: float) -> int:

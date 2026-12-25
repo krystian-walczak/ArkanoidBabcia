@@ -17,6 +17,10 @@ New-Item -ItemType File -Force (Join-Path $root 'release\.gdignore') | Out-Null
 $photos = Join-Path $out 'zdjecia'
 if (-not (Test-Path $photos)) { New-Item -ItemType Directory $photos | Out-Null }
 
+$compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+& $compiler /nologo /target:winexe /optimize /reference:System.Drawing.dll "/out:$(Join-Path $out 'tapeta.exe')" (Join-Path $PSScriptRoot 'tapeta.cs')
+if ($LASTEXITCODE -ne 0) { Write-Output 'BUILD FAILED: wallpaper helper'; exit 1 }
+
 $started = Get-Date
 & $Godot --headless --path $root --export-release 'Windows' $exe
 $code = $LASTEXITCODE
