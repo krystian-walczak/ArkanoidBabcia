@@ -8,7 +8,7 @@ var _checks := 0
 func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
 			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs,
-			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving]:
+			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e]:
 		var only := OS.get_cmdline_user_args()
 		if not only.is_empty() and String(test.get_method()) not in only:
 			continue
@@ -56,11 +56,74 @@ func _level_files() -> void:
 	for file in DirAccess.get_files_at("res://data/levels"):
 		var level := Level.load_file("res://data/levels/" + file)
 		_check(level.errors.is_empty(), "%s: %s" % [file, ", ".join(level.errors)])
-		var n := level.brick_count()
+		_check(level.unreachable().is_empty(), "%s has closed-in bricks" % file)
+		var n := level.destructible_count()
 		_check(n >= 80 and n <= 160, "%s has %d bricks" % [file, n])
 
 
 ## A ball hitting a flat row anywhere, seams included, breaks one brick and turns back.
+func _level_rules() -> void:
+	_check(DirAccess.get_files_at("res://data/levels").size() == 30, "there should be 30 levels")
+	var closed := _grid(["ssssss" + ".".repeat(20), "saaaas" + ".".repeat(20), "ssssss" + ".".repeat(20)])
+	closed.types = {"a": "normal", "s": "solid"}
+	_check(closed.unreachable().size() == 4, "closed-in bricks were not found")
+	var t := Tuning.new()
+	_check(t.bad_share(2, 0) == 0.0 and is_equal_approx(t.bad_share(2, 20), 0.4), "bad capsule growth")
+	_check(t.level_speed(0) == 1.0 and t.level_speed(100) == t.level_speed(29), "speed growth")
+
+
+func _bot_a() -> void:
+	_bot_plays(0)
+
+
+func _bot_b() -> void:
+	_bot_plays(1)
+
+
+func _bot_c() -> void:
+	_bot_plays(2)
+
+
+func _bot_d() -> void:
+	_bot_plays(3)
+
+
+func _bot_e() -> void:
+	_bot_plays(4)
+
+
+## Every fifth level: the bot must finish without power-ups or help with the last bricks,
+## so the level itself is proven to be completable. Then it plays with the normal rules.
+func _bot_plays(part: int) -> void:
+	seed(11)
+	for index in range(part, 30, 5):
+		var file := "res://data/levels/%02d.txt" % (index + 1)
+		var times: Array[float] = []
+		var lost := 0
+		for plain: bool in [true, false]:
+			var t := Tuning.new()
+			if plain:
+				t.drop_chance = 0.0
+				t.help_when_left = 0
+			var sim := GameSim.new()
+			sim.start(Level.load_file(file), t, 0, 5, 0, index)
+			sim.god_mode = plain
+			var bot := Bot.new()
+			var time := 0.0
+			while not sim.finished and time < 1800.0:
+				if sim.has_stuck_ball():
+					sim.primary()
+				if not plain:
+					sim.fire()
+				sim.step(1.0 / 60.0, bot.paddle_delta(sim, 1.0 / 60.0))
+				time += 1.0 / 60.0
+				sim.events.clear()
+			_check(sim.finished and sim.left == 0, "%s was not completed (plain rules: %s, %d left)" % [file, plain, sim.left])
+			times.append(time)
+			lost = t.lives(0) - sim.lives
+		print("  level %02d: %d s without help, %d s with normal rules, lives lost %d" % [index + 1, times[0], times[1], lost])
+
+
 func _seams() -> void:
 	for x10 in range(1500, 3500, 7):
 		var sim := _sim(["a".repeat(26)])

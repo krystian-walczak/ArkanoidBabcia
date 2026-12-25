@@ -1,0 +1,18 @@
+title: Tęcza
+W = #f4f4fa tough
+g = #38b048
+o = #f5903d
+r = #e8384f
+w = #f4f4fa
+y = #ffd23f
+
+grid:
+.....rrrrrrrrrrrrrrrr.....
+...rrroooooooooooooorrr...
+..rrooyyyyyyyyyyyyyyoorr..
+.rrooyyggggggggggggyyoorr.
+.rooyygg..........ggyyoor.
+rrooyygg..........ggyyoorr
+rooyygg............ggyyoor
+wwwwwwwww........wwwwwwwww
+.WWWWWWW..........WWWWWWW.

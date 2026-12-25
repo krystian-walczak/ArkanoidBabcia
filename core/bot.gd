@@ -5,7 +5,8 @@ extends RefCounted
 const MAX_SPEED := 900.0
 
 var _aim := 0.0
-var _was_falling := false
+## The ball the current aim was chosen for.
+var _target: GameSim.Ball = null
 
 
 func paddle_delta(sim: GameSim, dt: float) -> float:
@@ -14,13 +15,13 @@ func paddle_delta(sim: GameSim, dt: float) -> float:
 		if not b.stuck and b.dir.y > 0.0 and (ball == null or b.pos.y > ball.pos.y):
 			ball = b
 	if ball == null:
-		_was_falling = false
+		_target = null
 		return 0.0
 	var r := sim.ball_radius()
 	var landing := _fold(ball.pos.x + ball.dir.x / ball.dir.y * (GameSim.PADDLE_Y - r - ball.pos.y),
 		GameSim.LEFT + r, GameSim.RIGHT - r)
-	if not _was_falling:
-		_was_falling = true
+	if ball != _target:
+		_target = ball
 		_aim = _choose_aim(sim, landing)
 	var limit := MAX_SPEED * dt
 	var delta := clampf(landing - _aim - sim.paddle_x - sim.pending_slide, -limit, limit)
@@ -29,6 +30,8 @@ func paddle_delta(sim: GameSim, dt: float) -> float:
 
 ## Offset from the paddle centre that sends the ball towards a random remaining brick.
 func _choose_aim(sim: GameSim, landing: float) -> float:
+	if randf() < 0.25:
+		return randf_range(-0.8, 0.8) * sim.paddle_width() * 0.5
 	var cells := sim.destructible_cells()
 	if cells.is_empty():
 		return 0.0

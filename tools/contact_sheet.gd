@@ -1,0 +1,53 @@
+extends SceneTree
+## Draws all levels into one picture for review.
+## Run: godot --path . --script res://tools/contact_sheet.gd -- <output.png>
+
+const CELL := Vector2(660, 226)
+
+
+class Sheet:
+	extends Node2D
+
+	## Kept as a member: textures must outlive _draw().
+	var _art: Array[ImageTexture] = []
+
+	func _draw() -> void:
+		var font := ThemeDB.fallback_font
+		draw_rect(Rect2(0, 0, CELL.x * 5, CELL.y * 6), Color("20284a"))
+		for i in 30:
+			var level := Level.load_file("res://data/levels/%02d.txt" % (i + 1))
+			var at := Vector2(i % 5, i / 5) * CELL + Vector2(18, 8)
+			draw_rect(Rect2(at, Vector2(624, 208)), Color("2c3a5e"))
+			var types := {}
+			for type: String in level.types.values():
+				types[type] = true
+			types.erase("normal")
+			draw_string(font, at + Vector2(8, 24), "%d. %s" % [i + 1, level.title], HORIZONTAL_ALIGNMENT_LEFT, -1, 24)
+			draw_string(font, at + Vector2(330, 22), "%d bricks  %s" % [level.destructible_count(), ", ".join(types.keys())],
+				HORIZONTAL_ALIGNMENT_RIGHT, 286, 17, Color("ffd23f"))
+			var art := {}
+			for y in level.rows.size():
+				for x in Level.COLS:
+					var key := level.rows[y][x]
+					if key == ".":
+						continue
+					if not art.has(key):
+						art[key] = Art.brick(level.colors[key], level.types[key])
+						_art.append(art[key])
+					draw_texture(art[key], at + Vector2(0, 36) + Vector2(x, y) * GameSim.CELL)
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(CELL * Vector2(5, 6))
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.add_child(Sheet.new())
+	root.add_child(viewport)
+	for i in 4:
+		await process_frame
+	print(error_string(viewport.get_texture().get_image().save_png(OS.get_cmdline_user_args()[0])))
+	quit()

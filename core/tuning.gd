@@ -46,6 +46,11 @@ extends Resource
 @export_range(0.3, 1, 0.05) var min_width_factor: float = 0.6
 @export_range(1, 2.5, 0.05) var max_width_factor: float = 1.6
 
+@export_group("Difficulty growth")
+@export_range(0, 0.02, 0.001) var speed_growth_per_level: float = 0.006
+## Bad capsules start at zero on level 1 and reach their full share on this level.
+@export_range(1, 30, 1) var full_bad_share_at_level: int = 12
+
 @export_group("Help with the last bricks")
 @export_range(0, 30, 1) var help_when_left: int = 6
 @export_range(3, 60, 1) var help_after: float = 12.0
@@ -131,8 +136,14 @@ func lives(difficulty: int) -> int:
 	return [easy_lives, normal_lives, hard_lives][difficulty]
 
 
-func bad_share(difficulty: int) -> float:
-	return [easy_bad_share, normal_bad_share, hard_bad_share][difficulty]
+func bad_share(difficulty: int, level_index: int) -> float:
+	var ramp := clampf(float(level_index) / maxf(full_bad_share_at_level - 1, 1.0), 0.0, 1.0)
+	return [easy_bad_share, normal_bad_share, hard_bad_share][difficulty] * ramp
+
+
+## Later levels are slightly faster. The growth stops at level 30.
+func level_speed(level_index: int) -> float:
+	return 1.0 + mini(level_index, 29) * speed_growth_per_level
 
 
 ## How clear the photo is (0-1) for a share of destroyed bricks (0-1).

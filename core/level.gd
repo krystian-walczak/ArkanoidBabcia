@@ -52,6 +52,36 @@ func brick_count() -> int:
 	return count
 
 
+func destructible_count() -> int:
+	var count := 0
+	for row in rows:
+		for key in row:
+			count += int(key != "." and types.get(key, "normal") != "solid")
+	return count
+
+
+## Bricks that a ball could never reach because solid bricks close them in.
+func unreachable() -> Array[Vector2i]:
+	# Flood fill from below through everything that is not solid, with a free border on top.
+	var seen: Dictionary[Vector2i, bool] = {}
+	var queue: Array[Vector2i] = [Vector2i(0, ROWS)]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		if seen.has(c) or c.x < 0 or c.x >= COLS or c.y < -1 or c.y > ROWS:
+			continue
+		if c.y >= 0 and c.y < rows.size() and types.get(rows[c.y][c.x], "normal") == "solid":
+			continue
+		seen[c] = true
+		for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			queue.append(c + d)
+	var closed: Array[Vector2i] = []
+	for y in rows.size():
+		for x in COLS:
+			if rows[y][x] != "." and types.get(rows[y][x], "normal") != "solid" and not seen.has(Vector2i(x, y)):
+				closed.append(Vector2i(x, y))
+	return closed
+
+
 func _validate() -> void:
 	for key in types:
 		if types[key] not in TYPES:

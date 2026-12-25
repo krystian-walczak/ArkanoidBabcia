@@ -38,6 +38,7 @@ class Capsule:
 var tuning: Tuning
 var level: Level
 var difficulty := 0
+var level_index := 0
 var paddle_x := 320.0
 var balls: Array[Ball] = []
 ## Palette character of each remaining brick.
@@ -67,7 +68,9 @@ var _quiet := 0.0
 var _help_count := 0
 
 
-func start(p_level: Level, p_tuning: Tuning, p_difficulty: int, rng_seed: int = 1, p_score: int = 0) -> void:
+func start(p_level: Level, p_tuning: Tuning, p_difficulty: int, rng_seed: int = 1, p_score: int = 0,
+		p_level_index: int = 0) -> void:
+	level_index = p_level_index
 	level = p_level
 	tuning = p_tuning
 	difficulty = p_difficulty
@@ -117,7 +120,7 @@ func ball_speed() -> float:
 		factor = tuning.slow_factor
 	elif effects.has("fast"):
 		factor = tuning.fast_factor
-	return tuning.ball_speed(difficulty) * clampf(factor, tuning.min_speed_factor, tuning.max_speed_factor)
+	return tuning.ball_speed(difficulty) * tuning.level_speed(level_index) * clampf(factor, tuning.min_speed_factor, tuning.max_speed_factor)
 
 
 func ball_radius() -> float:
@@ -301,7 +304,7 @@ func _break(cell: Vector2i) -> void:
 	score += roundi(tuning.brick_points * (tuning.fewer_points_factor if effects.has("fewer") else 1.0))
 	events.append({"type": Ev.BRICK, "pos": pos, "cell": cell, "key": key})
 	if capsules.size() < tuning.max_falling and _rng.randf() < tuning.drop_chance:
-		drop(PowerUps.pick(_rng, _rng.randf() < tuning.bad_share(difficulty)), pos)
+		drop(PowerUps.pick(_rng, _rng.randf() < tuning.bad_share(difficulty, level_index)), pos)
 
 
 func _emit(type: Ev, pos: Vector2) -> void:

@@ -184,7 +184,8 @@ func _draw_border() -> void:
 func start_level() -> void:
 	# Until all levels exist, the game starts over after the last one.
 	var file := TEST_LEVEL if testing else LEVEL_DIR + _levels[level_index % _levels.size()]
-	sim.start(Level.load_file(file), tuning, gm.difficulty, randi(), save.score)
+	sim.start(Level.load_file(file), tuning, gm.difficulty, randi(), save.score,
+		0 if testing else level_index)
 	_message_time = 0.0
 	view.show_sim(sim)
 	_clarity = tuning.clarity(0.0)
@@ -388,7 +389,9 @@ func _update_hud() -> void:
 	elif sim.effects.has("reversed"):
 		screens.set_message("↔ Odwrócone sterowanie! %d" % ceili(sim.effects.reversed), false)
 	else:
-		screens.set_message(_message if _message_time > 0.0 else "", _message_good)
+		# The name of the picture is shown until the first launch.
+		var title := sim.level.title if state == State.PLAYING and sim.has_stuck_ball() and sim.left == sim.total_bricks else ""
+		screens.set_message(_message if _message_time > 0.0 else title, _message_good or _message_time <= 0.0)
 	if gm.visible:
 		var angle := 0.0
 		if not sim.balls.is_empty():

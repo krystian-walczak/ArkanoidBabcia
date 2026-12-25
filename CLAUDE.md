@@ -36,6 +36,10 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
     & $godot --editor --path .                                             # editor
     powershell -ExecutionPolicy Bypass -File tools\build_release.ps1 -GameMaster   # omit -GameMaster for the gift
 
+Level overview: `--script res://tools/contact_sheet.gd -- C:/full/path/docs/levels.png` (needs a window).
+Bricks are twice as wide as tall, so a picture 14 rows high should be about 8-14 cells wide.
+Never shield bricks from below with a wide row of solid ones.
+
 Run slow checks in parallel: `run_tests.gd -- _test_name ...` runs only those tests, and
 screenshots take one size per process.
 
