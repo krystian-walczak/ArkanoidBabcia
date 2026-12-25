@@ -6,7 +6,7 @@ extends PanelContainer
 signal command(id: String)
 signal tuning_changed
 
-const HELP := "F1 panel   F2 win   F3 clear 10 bricks   F4 bot   F5 restart   F6 bounces   F7 sandbox"
+const HELP := "F1 panel   F2 win   F3 clear 10 bricks   F4 bot   F5 restart   F6 bounces   F7 sandbox   F8 shrink"
 
 var tuning: Tuning
 var difficulty := 0
@@ -112,7 +112,7 @@ func _build() -> void:
 	_button_row(box, [["Win", "win"], ["Clear 10", "clear"], ["+1 life", "life"], ["Restart", "restart"]])
 
 	_button_row(box, [["< Level", "previous"], ["Level >", "next"], ["Effect >", "effect"], ["Endless >", "endless"]])
-	_button_row(box, [["Block test", "test"], ["Intro cards", "intro"], ["All blocks", "all_blocks"], ["Bounces F6", "bounces"], ["Sandbox F7", "sandbox"]])
+	_button_row(box, [["Block test", "test"], ["Intro cards", "intro"], ["All blocks", "all_blocks"], ["Bounces F6", "bounces"], ["Sandbox F7", "sandbox"], ["Shrink F8", "shrink"]])
 	for ids: Array in [PowerUps.GOOD.keys(), PowerUps.BAD.keys()]:
 		var flow := HFlowContainer.new()
 		box.add_child(flow)

@@ -108,6 +108,13 @@ func _run() -> void:
 	_check(_main.level_index == 30 and _main.sim.total_bricks > 80, "endless levels start after level 30")
 	_main._on_gm_command("win")
 	_check(_main.save.level == 31, "endless progress is saved")
+	_main._on_chosen("retry")
+	await _key(KEY_F8)
+	_check(_main.state == 1 and _main.sim.shrunk == 1 and _main.sim.left <= 8, "F8 shrinks the arena")
+	await create_timer(1.8).timeout
+	_check(_main.sim.wall_left > 50.0 and not _main.sim.gliding(), "the walls arrive")
+	_main._on_chosen("retry")
+	_check(_main.sim.wall_left == GameSim.LEFT, "a new try has the full arena")
 	_main._on_gm_command("sandbox")
 	await _frames(2)
 	_check(_main.sandboxing and _main.sim.bricks.is_empty() and not _main.sim.finished, "the sandbox opens empty")

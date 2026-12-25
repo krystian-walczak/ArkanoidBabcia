@@ -50,6 +50,7 @@ func _sim(rows: Array, guard: bool = true) -> GameSim:
 	var t := Tuning.new()
 	t.drop_chance = 0.0
 	t.help_when_left = 0
+	t.shrink_steps = 0
 	t.loop_nudge_after = 1000.0
 	var sim := GameSim.new()
 	sim.start(level, t, 0)

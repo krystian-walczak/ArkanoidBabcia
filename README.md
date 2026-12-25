@@ -53,7 +53,7 @@ The Game Master panel changes everything while the game runs: ball speed, paddle
 - **Save** in the exported game writes `tuning.cfg` beside the .exe. That file keeps working without
   `gamemaster.txt`, so you can tune the finished game and only delete `gamemaster.txt`.
 - **Save** when run from Godot writes `data/tuning.cfg`, which goes into the next build.
-- Shortcuts: F2 win, F3 clear 10 bricks, F4 bot, F5 restart, F6 bounce angles, F7 reaction sandbox.
+- Shortcuts: F2 win, F3 clear 10 bricks, F4 bot, F5 restart, F6 bounce angles, F7 reaction sandbox, F8 shrink the arena.
 
 Remove `gamemaster.txt` before giving the game away.
 

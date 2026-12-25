@@ -94,6 +94,21 @@ extends Resource
 @export_range(2, 10, 1) var chain_label_from: int = 3
 @export_range(5, 30, 1) var big_chain_from: int = 10
 
+@export_group("Shrinking arena")
+## Largest number of steps in one level. 0 switches it off.
+@export_range(0, 3, 1) var shrink_steps: int = 3
+## Both limits must hold: at most this many blocks, and at most this share of the level.
+@export_range(1, 20, 1) var shrink_when_left: int = 8
+@export_range(0.02, 0.3, 0.01) var shrink_when_share: float = 0.1
+## Seconds without a hit before each step.
+@export_range(2, 30, 0.5) var shrink_after: float = 6.0
+## The first step needs blocks at least this many pixels apart, or a single block.
+@export_range(0, 300, 10) var shrink_spread: float = 100.0
+@export_range(0.5, 4, 0.1) var shrink_time: float = 1.6
+## Width and lower ceiling after the last step.
+@export_range(0.55, 1, 0.05) var shrink_min_width: float = 0.55
+@export_range(0, 100, 4) var shrink_ceiling: float = 72.0
+
 @export_group("Help with the last bricks")
 @export_range(0, 30, 1) var help_when_left: int = 6
 @export_range(3, 60, 1) var help_after: float = 12.0

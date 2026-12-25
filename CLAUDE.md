@@ -33,6 +33,7 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
     & $godot --headless --path . --script res://tests/run_tests.gd        # simulation and data tests, exit code 0 = pass
     & $godot --headless --path . --script res://tests/paddle_test.gd     # paddle audit
     & $godot --headless --path . --script res://tests/material_test.gd   # materials and reactions
+    & $godot --headless --path . --script res://tests/arena_test.gd      # shrinking arena
     & $godot --path . --script res://tests/block_screens.gd -- C:/some/folder 1920x1080   # materials, cards, chains
     & $godot --headless --path . --script res://tests/gm_test.gd          # real scene, keys, mouse, Game Master
     & $godot --headless --path . --script res://tools/make_dev_photos.gd   # fill dev_photos/ (not in Git)
@@ -78,7 +79,7 @@ scale with nearest filtering, native-resolution UI.
 
 ## Game Master mode
 
-Developer panel (F1) with live sliders, bot, and shortcuts F2-F7. Always on when run from Godot.
+Developer panel (F1) with live sliders, bot, and shortcuts F2-F8. Always on when run from Godot.
 In the exported game it needs a file named `gamemaster.txt` beside the .exe, or `-- --gm`.
 Save writes `data/tuning.cfg` in development, or `tuning.cfg` beside the .exe, which overrides it.
 Every new feature adds its tuning values and a way to trigger it here. Never ship `gamemaster.txt`.
@@ -97,6 +98,13 @@ so they never touch the real Pictures folder or wallpaper.
 - Level files: `x = #e8384f glass`, or just `x = wood` for materials with a fixed colour.
 - Every material must stay recognisable without colour. No full-screen flashes or strobing.
 - F7 opens the sandbox: place blocks with the mouse, right click sets them off.
+
+## Shrinking arena
+
+- The walls of the moment are `sim.wall_left`, `wall_right` and `ceiling`. `LEFT`, `RIGHT` and `TOP` are only the full arena.
+- A step gives the remaining blocks new cells at once; `Block.offset` glides to zero on the same clock as the walls.
+  Use `GameSim.block_rect(cell, block)` for the place of a real block, `cell_rect` only for an empty cell.
+- F8 thins out the level and shrinks. `tests/arena_test.gd` runs in parts, `tests/arena_screens.gd -- out.png 6` draws it.
 
 ## Paddle bounce
 

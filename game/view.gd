@@ -7,6 +7,7 @@ const SHAKE_TIME := 0.10
 const WALL_LIGHT := Color("a8b8dc")
 const WALL_MID := Color("66789f")
 const WALL_DARK := Color("39466a")
+const OUTSIDE := Color(0.08, 0.1, 0.2, 0.45)
 
 var sim: GameSim
 
@@ -28,6 +29,7 @@ const WOBBLE_TIME := 0.35
 const SHINE_SPEED := 55.0
 const SHINE_GAP := 300.0
 const MAX_FX := 48
+const FADE_TIME := 0.7
 
 class Look:
 	var id := ""
@@ -47,6 +49,8 @@ var _particles: Array[Dictionary] = []
 var _flashes: Array[Dictionary] = []
 ## Visible steps of chain reactions.
 var _fx: Array[Dictionary] = []
+## Steel that disappears when the arena shrinks.
+var _fading: Array[Dictionary] = []
 var _shake := 0.0
 ## Debug overlay: the last paddle contacts with their angles.
 var show_bounces := false
@@ -64,6 +68,7 @@ func show_sim(p_sim: GameSim) -> void:
 	_particles.clear()
 	_flashes.clear()
 	_fx.clear()
+	_fading.clear()
 	_bounces.clear()
 	_trails.clear()
 	_shake = 0.0
@@ -71,11 +76,21 @@ func show_sim(p_sim: GameSim) -> void:
 
 ## Flashes are weaker inside a chain: many blocks may break together.
 func brick_broken(cell: Vector2i, block: GameSim.Block, in_chain: bool = false) -> void:
-	_flashes.append({"cell": cell, "time": FLASH_TIME, "strength": 0.35 if in_chain else 1.0})
+	_flashes.append({"rect": GameSim.block_rect(cell, block), "time": FLASH_TIME, "strength": 0.35 if in_chain else 1.0})
 	_shake = SHAKE_TIME
 	_touched.erase(cell)
 	_looks.erase(block)
 	debris(cell, block, 1.0)
+
+
+## Blocks change cells when the arena shrinks.
+func arena_shrinks() -> void:
+	_touched.clear()
+
+
+func steel_fades(cell: Vector2i, block: GameSim.Block) -> void:
+	_looks.erase(block)
+	_fading.append({"rect": GameSim.cell_rect(cell), "time": FADE_TIME, "picture": BlockArt.texture(block.id, block.color)})
 
 
 func brick_cracked(cell: Vector2i, block: GameSim.Block) -> void:
@@ -85,7 +100,7 @@ func brick_cracked(cell: Vector2i, block: GameSim.Block) -> void:
 
 func debris(cell: Vector2i, block: GameSim.Block, share: float) -> void:
 	var kind: Array = DEBRIS[Materials.TABLE[block.id].debris]
-	var center := GameSim.cell_rect(cell).get_center()
+	var center := GameSim.block_rect(cell, block).get_center()
 	var colors: Array = kind[6]
 	for i in ceili(kind[0] * share * sim.tuning.particle_amount):
 		_add_particle(center + Vector2(randf_range(-9, 9), randf_range(-3, 3)),
@@ -218,7 +233,7 @@ func animate(dt: float) -> void:
 		_touched[cell] -= dt
 		if _touched[cell] <= 0.0:
 			_touched.erase(cell)
-	for list: Array[Dictionary] in [_particles, _flashes, _fx]:
+	for list: Array[Dictionary] in [_particles, _flashes, _fx, _fading]:
 		for i in range(list.size() - 1, -1, -1):
 			list[i].time -= dt
 			if list[i].time <= 0.0:
@@ -256,17 +271,21 @@ func _draw() -> void:
 	_draw_frame()
 	for cell in sim.bricks:
 		_draw_block(cell, sim.bricks[cell])
+	for f in _fading:
+		draw_texture_rect(f.picture, f.rect, false, Color(1, 1, 1, f.time / FADE_TIME))
 	for f in _flashes:
-		draw_rect(GameSim.cell_rect(f.cell), Color(1, 1, 1, f.time / FLASH_TIME * f.strength))
+		draw_rect(f.rect, Color(1, 1, 1, f.time / FLASH_TIME * f.strength))
 	_draw_reactions()
 	for p in _particles:
 		var at: Vector2 = p.pos.round()
 		draw_rect(Rect2(at, Vector2(p.size, p.size)), p.color)
 
 	if sim.has_floor:
-		draw_rect(Rect2(8, GameSim.FLOOR_Y - 1, 624, 5), Art.OUTLINE)
-		for x in range(8, 632, 8):
-			draw_rect(Rect2(x, GameSim.FLOOR_Y, 6, 3), Color("7ff0c0"))
+		var from := roundi(sim.wall_left)
+		var to := roundi(sim.wall_right)
+		draw_rect(Rect2(from, GameSim.FLOOR_Y - 1, to - from, 5), Art.OUTLINE)
+		for x in range(from, to, 8):
+			draw_rect(Rect2(x, GameSim.FLOOR_Y, mini(6, to - x), 3), Color("7ff0c0"))
 	for s in sim.shots:
 		draw_rect(Rect2(s.round() - Vector2(2, 6), Vector2(4, 11)), Art.OUTLINE)
 		draw_rect(Rect2(s.round() - Vector2(1, 5), Vector2(2, 9)), Color("ff7a5a"))
@@ -298,7 +317,8 @@ func _make_look(block: GameSim.Block) -> Look:
 
 
 func _draw_block(cell: Vector2i, block: GameSim.Block) -> void:
-	var rect := GameSim.cell_rect(cell)
+	var rect := GameSim.block_rect(cell, block)
+	rect.position = rect.position.round()
 	var look: Look = _looks.get(block)
 	if look == null or look.hits != block.hits or look.id != block.id:
 		look = _make_look(block)
@@ -360,14 +380,22 @@ func _draw_timers() -> void:
 
 func _draw_frame() -> void:
 	draw_rect(Rect2(0, 0, 640, 24), Color("141a34"))
-	draw_rect(Rect2(0, 24, 640, 1), WALL_LIGHT)
-	draw_rect(Rect2(0, 25, 640, 2), WALL_MID)
-	draw_rect(Rect2(0, 27, 640, 1), WALL_DARK)
-	for x: float in [0.0, 632.0]:
-		draw_rect(Rect2(x, 28, 8, 332), WALL_MID)
-		draw_rect(Rect2(x + 1, 28, 2, 332), WALL_LIGHT)
-		draw_rect(Rect2(x + 6, 28, 2, 332), WALL_DARK)
-		for y in range(48, 360, 40):
+	var left := roundf(sim.wall_left) - 8.0
+	var right := roundf(sim.wall_right)
+	var top := roundf(sim.ceiling)
+	var width := right + 8.0 - left
+	if left > 0.0 or top > GameSim.TOP:
+		# The photo stays visible outside the smaller arena, only calmer.
+		for outside: Rect2 in [Rect2(0, 24, 640, top - 28), Rect2(0, top - 4, left, 364 - top), Rect2(right + 8, top - 4, 632 - right, 364 - top)]:
+			draw_rect(outside, OUTSIDE)
+	draw_rect(Rect2(left, top - 4, width, 1), WALL_LIGHT)
+	draw_rect(Rect2(left, top - 3, width, 2), WALL_MID)
+	draw_rect(Rect2(left, top - 1, width, 1), WALL_DARK)
+	for x: float in [left, right]:
+		draw_rect(Rect2(x, top, 8, 360 - top), WALL_MID)
+		draw_rect(Rect2(x + 1, top, 2, 360 - top), WALL_LIGHT)
+		draw_rect(Rect2(x + 6, top, 2, 360 - top), WALL_DARK)
+		for y in range(int(top) + 20, 360, 40):
 			draw_rect(Rect2(x, y, 8, 1), WALL_DARK)
 			draw_rect(Rect2(x, y + 1, 8, 1), WALL_LIGHT)
 	var start := 320.0 - sim.lives * 7.0

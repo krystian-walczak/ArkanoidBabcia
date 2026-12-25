@@ -8,7 +8,7 @@ Status: the first brief is done. Gameplay update 1 (`docs/SPEC_UPDATE1.md`) is i
 2. [x] 20 block materials, intro cards, "Klocki" page, block test level, `docs/blocks.png`.
 3. [x] Chain reactions, effects, labels, sandbox (F7). STOP for the user's test.
 4. [x] Rework the 30 levels and the generator, largest chain of each level (`docs/LEVELS.md`), new contact sheet.
-5. [ ] Shrinking arena.
+5. [x] Shrinking arena.
 6. [ ] Robot voice. Ask before installing eSpeak NG.
 7. [ ] Final checks and the gift build.
 
@@ -25,6 +25,10 @@ Decisions:
 - Some pictures changed places so that materials arrive gradually: snowman 9, cake 10, lighthouse 14, cat 16, mushroom 28.
 - Endless levels: gummy, glass or balloons fill whole colour zones; one of seven reactive groups (fuse, pool, wood, ice,
   lights, rockets, beach) starts at a block that is open from below. Its chain clears at most 40%. At most 6 materials.
+- Shrinking arena: three steps to 55% width and a ceiling 72 px lower, each after 6 s without a hit. One last block counts
+  as scattered; neighbours do not, the old help covers them. The old help waits until the last step is done.
+  A lost life keeps the small arena, a new try restores it. Blocks form rows of four just below the ceiling.
+  Bot, 200 generated levels, no other help: average 241 s to 218 s, slowest 703 s to 364 s.
 - Chain bonus: 10 points for the second reaction, 20 for the third, and so on up to 200.
 
 ## Decisions

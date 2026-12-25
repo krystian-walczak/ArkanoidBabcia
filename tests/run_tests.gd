@@ -221,6 +221,7 @@ func _bot_plays_generated(indexes: Array[int]) -> void:
 		var t := Tuning.new()
 		t.drop_chance = 0.0
 		t.help_when_left = 0
+		t.shrink_steps = 0
 		var sim := GameSim.new()
 		var level := Generator.make(index, t)
 		sim.start(level, t, 0, 5, 0, index)
@@ -250,6 +251,7 @@ func _bot_plays(part: int) -> void:
 			if plain:
 				t.drop_chance = 0.0
 				t.help_when_left = 0
+				t.shrink_steps = 0
 			var sim := GameSim.new()
 			sim.start(Level.load_file(file), t, 0, 5, 0, index)
 			sim.god_mode = plain
@@ -456,6 +458,7 @@ func _effect_rules() -> void:
 	sim.god_mode = true
 	# No help with the last brick here, it would drop another laser.
 	sim.tuning.help_when_left = 0
+	sim.tuning.shrink_steps = 0
 	_throw(sim, Vector2(500, 200), Vector2(0.2, 1))
 	for id in PowerUps.all():
 		if id not in PowerUps.INSTANT and id != "narrow" and id != "fast" and id != "small" and id != "slippery":

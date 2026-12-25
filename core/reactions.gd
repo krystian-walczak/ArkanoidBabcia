@@ -95,7 +95,7 @@ func activate(sim: GameSim, chain: Chain, cell: Vector2i, block: GameSim.Block, 
 		return
 	_count(sim, chain, cell, block)
 	var step := sim.tuning.chain_step
-	var here := GameSim.cell_rect(cell).get_center()
+	var here := GameSim.block_rect(cell, block).get_center()
 	var radius := Materials.value(block.id, "radius", sim.tuning, 0.0)
 	match Materials.TABLE[block.id].effect:
 		"explode":
@@ -103,7 +103,7 @@ func activate(sim: GameSim, chain: Chain, cell: Vector2i, block: GameSim.Block, 
 			for c in _near(sim, cell, radius):
 				_send(chain, "explosive", c, sim.bricks[c], here, at + step)
 		"rocket":
-			sim.effect("rocket", here, Vector2(here.x, GameSim.TOP), chain, step)
+			sim.effect("rocket", here, Vector2(here.x, sim.ceiling), chain, step)
 			for y in range(cell.y - 1, -1, -1):
 				var c := Vector2i(cell.x, y)
 				if sim.bricks.has(c):
@@ -143,7 +143,7 @@ func _run(sim: GameSim, task: Task) -> void:
 	if sim.bricks.get(task.cell) != task.block:
 		return
 	var result := task.result if task.result != "" else result_of(task.trigger, task.block.id)
-	var here := GameSim.cell_rect(task.cell).get_center()
+	var here := GameSim.block_rect(task.cell, task.block).get_center()
 	var chain := task.chain
 	var step := sim.tuning.chain_step
 	match result:
@@ -212,7 +212,7 @@ func _electrify(sim: GameSim, task: Task) -> void:
 		if chain.seen.has(block):
 			continue
 		chain.seen[block] = true
-		var here := GameSim.cell_rect(c).get_center()
+		var here := GameSim.block_rect(c, sim.bricks[c]).get_center()
 		sim.effect("spark", here, here, chain, 14.0)
 		_send(chain, "", c, block, here, task.at + pool[c] * step, "react")
 		for side in SIDES:
@@ -232,7 +232,7 @@ func _conduct(sim: GameSim, task: Task) -> void:
 	var touched: Dictionary[Vector2i, bool] = {}
 	for c in metal:
 		chain.seen[sim.bricks[c]] = true
-		var here := GameSim.cell_rect(c).get_center()
+		var here := GameSim.block_rect(c, sim.bricks[c]).get_center()
 		sim.effect("spark", here, here, chain, 14.0)
 		for side in SIDES:
 			var next := c + side

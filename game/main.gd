@@ -388,6 +388,8 @@ func _input(event: InputEvent) -> void:
 					_on_gm_command("bounces")
 				KEY_F7:
 					_on_gm_command("sandbox")
+				KEY_F8:
+					_on_gm_command("shrink")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -524,6 +526,12 @@ func _handle_events() -> void:
 				sfx.play("wall")
 			GameSim.Ev.WARNING:
 				sfx.play("warning")
+			GameSim.Ev.SHRINK:
+				sfx.play("shrink")
+				view.arena_shrinks()
+				_show_message("Plansza się zmniejsza!", true)
+			GameSim.Ev.FADE:
+				view.steel_fades(e.cell, e.block)
 			GameSim.Ev.HELP:
 				_show_message("Mała pomoc!", true)
 			GameSim.Ev.CAUGHT:
@@ -778,11 +786,13 @@ func _on_gm_command(id: String) -> void:
 			_set_state(State.PLAYING)
 		"vsync":
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if gm.vsync else DisplayServer.VSYNC_DISABLED)
-		"win", "clear", "life":
+		"win", "clear", "life", "shrink":
 			if state != State.PLAYING:
 				return
 			if id == "win":
 				sim.win()
+			elif id == "shrink":
+				sim.shrink_now()
 			elif id == "life":
 				sim.lives += 1
 			else:

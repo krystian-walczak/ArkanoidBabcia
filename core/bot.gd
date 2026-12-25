@@ -19,7 +19,7 @@ func paddle_delta(sim: GameSim, dt: float) -> float:
 		return 0.0
 	var r := sim.ball_radius()
 	var landing := _fold(ball.pos.x + ball.dir.x / ball.dir.y * (GameSim.PADDLE_Y - r - ball.pos.y),
-		GameSim.LEFT + r, GameSim.RIGHT - r)
+		sim.wall_left + r, sim.wall_right - r)
 	if ball != _target:
 		_target = ball
 		_aim = _choose_aim(sim, landing)
@@ -36,7 +36,7 @@ func _choose_aim(sim: GameSim, landing: float) -> float:
 	if cells.is_empty():
 		return 0.0
 	var cell: Vector2i = cells.pick_random()
-	var target := GameSim.cell_rect(cell).get_center()
+	var target := GameSim.block_rect(cell, sim.bricks[cell]).get_center()
 	var angle := rad_to_deg(atan2(target.x - landing, GameSim.PADDLE_Y - target.y))
 	var reach := sim.paddle_reach()
 	return clampf(angle / sim.tuning.max_bounce_angle, -0.8, 0.8) * reach
