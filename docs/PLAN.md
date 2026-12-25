@@ -1,6 +1,6 @@
 # Plan
 
-Status: milestone 2 built and tested, except the Windows .exe, which needs the export templates.
+Status: milestone 2 done, waiting for the user to test the feel.
 
 ## Decisions
 
@@ -56,7 +56,7 @@ Clarity follows the share of destroyed bricks: vague up to 50%, recognisable at 
 ## Milestones
 
 1. [x] Setup, CLAUDE.md, plan. STOP.
-2. [~] Playable slice plus Game Master mode (added at the user's request). Order: tuning data, collision core with tests, paddle and input, one level
+2. [x] Playable slice plus Game Master mode (added at the user's request). Order: tuning data, collision core with tests, paddle and input, one level
    (flower), blur reveal, HUD, reward screen, basic sounds, export. "Zapisz zdjęcie" and
    "Ustaw jako tapetę" stay hidden until milestone 5. STOP.
 3. [ ] Power-ups, brick types, help for the last bricks, difficulty menu, autosave. Game Master: trigger any power-up.

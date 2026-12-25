@@ -34,12 +34,13 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
     & $godot --path . --script res://tests/benchmark.gd                   # frame times, run it alone
     & $godot --path .                                                      # play
     & $godot --editor --path .                                             # editor
-    & $godot --headless --path . --export-release "Windows" release/ArkanoidBabcia/ArkanoidBabcia.exe
+    powershell -ExecutionPolicy Bypass -File tools\build_release.ps1 -GameMaster   # omit -GameMaster for the gift
 
 Run slow checks in parallel: `run_tests.gd -- _test_name ...` runs only those tests, and
 screenshots take one size per process.
 
-Export needs the 4.8 export templates (not installed as of milestone 2).
+Test the .exe from a folder outside the project. `--write-movie` needs an absolute path: a relative
+one crashes the exported game.
 Godot can print errors and still exit with 0, so check output for `SCRIPT ERROR` and `ERROR`.
 
 ## Architecture
