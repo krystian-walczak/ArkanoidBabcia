@@ -55,7 +55,11 @@ extends Resource
 @export_range(40, 200, 5) var endless_min_bricks: int = 85
 @export_range(60, 300, 5) var endless_max_bricks: int = 150
 @export_range(0, 0.6, 0.05) var endless_tough_share: float = 0.3
-@export_range(0, 10, 2) var endless_max_explosive: int = 6
+## Length of a fuse, wood path or string of lights in one half of the picture.
+@export_range(3, 14, 1) var endless_path_length: int = 7
+@export_range(3, 24, 1) var endless_pool_size: int = 8
+## A generated chain may destroy at most this share of the level.
+@export_range(0.1, 0.8, 0.05) var endless_max_chain_share: float = 0.4
 @export_range(0, 10, 2) var endless_max_solid: int = 4
 ## Special bricks reach their full share this many levels after the handmade ones.
 @export_range(1, 60, 1) var endless_growth_levels: int = 20

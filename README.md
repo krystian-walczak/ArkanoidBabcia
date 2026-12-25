@@ -64,9 +64,9 @@ Levels are text files in `data/levels`, `01.txt` to `30.txt`:
 ```
 title: Serce
 r = #e8384f
-T = #9a5c34 tough
-* = #ff7a2a explosive
-# = #8c98b0 solid
+b = #ff80c8 balloon
+x = explosive
+S = steel
 
 grid:
 ......rrr....rrr..........
@@ -74,7 +74,10 @@ grid:
 
 - A row has exactly 26 characters and there are at most 14 rows. A dot is an empty space.
 - Use 80-160 bricks. They are twice as wide as tall.
-- Solid bricks never break: use few, and never close other bricks in.
+- Materials are listed in `core/materials.gd` and shown in `docs/blocks.png`. Without one it is a classic block.
+  Glass, balloon, gummy and classic blocks take any colour, the others have their own. Use at most 6 in one level.
+- Steel never breaks: use little, and never close other blocks in.
+- Give each level a chain of at least 3 reactions with a trigger the ball can reach. `docs/LEVELS.md` lists them all.
 - Check with the tests below, then rebuild.
 
 ## Testing and rebuilding

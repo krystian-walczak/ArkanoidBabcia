@@ -2,7 +2,8 @@ class_name Generator
 extends RefCounted
 ## Endless levels after the handmade ones. The level number is the seed, so a level is always the
 ## same when it is played again. A level is a symmetric shape, a colour theme and a colour
-## pattern, plus special bricks within a budget. Results that fail check() are thrown away.
+## pattern, materials within a budget, and one planned reactive group whose trigger can be reached
+## from below. Results that fail check() or have a weak or too strong chain are thrown away.
 
 const FIRST := 30
 const ATTEMPTS := 200
@@ -10,6 +11,10 @@ const ATTEMPTS := 200
 const SECONDS_PER_HIT := 2.3
 const SHAPES: Array[String] = ["ellipse", "diamond", "ring", "heart", "flower", "star", "hourglass", "bow",
 	"waves", "chevrons", "pyramid", "castle", "arch", "columns"]
+## Reactive groups, see _place_group().
+const GROUPS: Array[String] = ["fuse", "pool", "wood", "ice", "lights", "rockets", "beach"]
+const BONUS: Array[String] = ["gold", "gift", "rainbow", "honey", "bell", "balloon", "clay"]
+const MAX_MATERIALS := 6
 const PATTERNS: Array[String] = ["rings", "bands", "columns", "chevrons", "outline"]
 const THEMES: Dictionary[String, Array] = {
 	"Morskie fale": ["3450b0", "5a8cff", "7ed8f0", "f4f4fa", "e0b888"],
@@ -31,9 +36,21 @@ static func make(level_index: int, tuning: Tuning) -> Level:
 	rng.seed = hash(level_index * 7919 + 17)
 	for i in ATTEMPTS:
 		var level := _build(rng, level_index, tuning)
-		if check(level, tuning).is_empty():
+		if check(level, tuning).is_empty() and _good_chain(level, tuning):
 			return level
 	return null
+
+
+## The planned trigger is the first block of the group, always reachable from below.
+static func trigger(level: Level) -> Vector2i:
+	return level.get_meta("trigger", Vector2i(-1, -1))
+
+
+static func _good_chain(level: Level, tuning: Tuning) -> bool:
+	if trigger(level).x < 0:
+		return false
+	var chain := ChainCheck.run(level, tuning, trigger(level))
+	return chain.length >= 3 and chain.share <= tuning.endless_max_chain_share
 
 
 ## Everything wrong with a generated level. Empty means it is good to play.
@@ -113,8 +130,19 @@ static func _build(rng: RandomNumberGenerator, level_index: int, tuning: Tuning)
 		if zone_size[zone] > 0 and zone_size[zone] <= tough_budget and (tough_zone < 0 or zone_size[zone] > zone_size[tough_zone]):
 			tough_zone = zone
 	var special: Dictionary[Vector2i, String] = {}
-	_place(special, "*", rng.randi_range(0, tuning.endless_max_explosive / 2), inside, rng)
-	_place(special, "#", rng.randi_range(0, tuning.endless_max_solid / 2), inside, rng)
+	var start := _place_group(special, GROUPS[rng.randi() % GROUPS.size()], inside, rng, tuning)
+	# Glass or balloons in one zone, gummy in the largest zone that fits the budget.
+	var light_zone := (first + 1 + rng.randi() % 4) % 5
+	var light := "glass" if rng.randf() < 0.7 else "balloon"
+	var used := {"classic": true, "gummy": true, light: true}
+	for id: String in special.values():
+		used[id] = true
+	var extras: Array[Array] = [[BONUS[rng.randi() % BONUS.size()], rng.randi_range(1, 3)], ["steel", rng.randi_range(0, tuning.endless_max_solid / 2)],
+		["concrete", rng.randi_range(0, 2) if growth > 0.4 else 0]]
+	for extra: Array in extras:
+		if extra[1] > 0 and (used.has(extra[0]) or used.size() < MAX_MATERIALS):
+			used[extra[0]] = true
+			_place(special, extra[0], extra[1], inside, rng)
 
 	var level := Level.new()
 	# Steps of three through ten themes: neighbours never look alike.
@@ -122,23 +150,115 @@ static func _build(rng: RandomNumberGenerator, level_index: int, tuning: Tuning)
 	level.title = theme
 	for i in 5:
 		level.colors["abcde"[i]] = Color(THEMES[theme][i])
-		level.types["abcde"[i]] = "tough" if i == tough_zone else "classic"
-	level.colors["*"] = Color("ff7a2a")
-	level.types["*"] = "explosive"
-	level.colors["#"] = Color("8c98b0")
-	level.types["#"] = "steel"
+		level.types["abcde"[i]] = "gummy" if i == tough_zone else (light if i == light_zone else "classic")
+	for id: String in special.values():
+		var key := _key(id)
+		level.types[key] = id
+		level.colors[key] = Materials.color_for(id, Color(THEMES[theme][light_zone] as String))
+	level.set_meta("trigger", start)
 	for y in Level.ROWS:
 		var half := ""
 		for x in Level.COLS / 2:
 			var cell := Vector2i(x, y)
-			half += special.get(cell, "abcde"[zones[cell]]) if inside.has(cell) else "."
+			half += (_key(special[cell]) if special.has(cell) else "abcde"[zones[cell]]) if inside.has(cell) else "."
 		level.rows.append(half + half.reverse())
 	level._validate()
 	return level
 
 
+## One character for each material, apart from the zones a-e.
+static func _key(id: String) -> String:
+	return "#" if id == "steel" else char("A".unicode_at(0) + Materials.TABLE.keys().find(id))
+
+
+## Puts one planned reaction into the left half; the mirror gives the other. It starts at a block
+## with nothing below it, so the ball can always get there. Returns that block.
+static func _place_group(special: Dictionary[Vector2i, String], group: String, inside: Dictionary[Vector2i, bool],
+		rng: RandomNumberGenerator, tuning: Tuning) -> Vector2i:
+	var open: Array[Vector2i] = []
+	for cell in inside:
+		if range(cell.y + 1, Level.ROWS).all(func(y: int) -> bool: return not inside.has(Vector2i(cell.x, y))):
+			open.append(cell)
+	if open.is_empty():
+		return Vector2i(-1, -1)
+	open.sort()
+	var start := open[rng.randi() % open.size()]
+	match group:
+		"fuse":
+			for cell in _path(start, inside, rng.randi_range(3, tuning.endless_path_length), rng):
+				special[cell] = "explosive"
+		"lights":
+			for cell in _path(start, inside, rng.randi_range(4, tuning.endless_path_length + 2), rng):
+				special[cell] = "electric"
+		"wood":
+			for cell in _path(start, inside, tuning.endless_path_length + 2, rng):
+				special[cell] = "wood"
+			special[start] = "fire"
+		"pool":
+			for cell in _blob(start, inside, tuning.endless_pool_size, rng):
+				special[cell] = "water"
+			special[start] = "electric"
+		"ice":
+			# Fire melts the ice. Fire or water further away then makes steam.
+			var cells := _blob(start, inside, tuning.endless_pool_size, rng)
+			for i in cells.size():
+				special[cells[i]] = "water" if i % 4 == 3 else "ice"
+			special[start] = "fire"
+		"beach":
+			var cells := _blob(start, inside, tuning.endless_pool_size, rng)
+			for i in cells.size():
+				special[cells[i]] = "water" if i % 4 == 0 else "sand"
+		"rockets":
+			# Rockets hit the ones above them and a bomb at the top of the column.
+			var above := start
+			var count := 0
+			for y in range(start.y, -1, -1):
+				if inside.has(Vector2i(start.x, y)):
+					above = Vector2i(start.x, y)
+					if count % 3 == 0:
+						special[above] = "firework"
+					count += 1
+			if above != start:
+				special[above] = "explosive"
+	return start
+
+
+## A crooked line of touching blocks that mostly climbs.
+static func _path(start: Vector2i, inside: Dictionary[Vector2i, bool], length: int, rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var path: Array[Vector2i] = [start]
+	while path.size() < length:
+		var options: Array[Vector2i] = []
+		for d: Vector2i in [Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0)]:
+			var next := path[-1] + d
+			if inside.has(next) and next not in path:
+				options.append(next)
+		if options.is_empty():
+			break
+		path.append(options[rng.randi() % options.size()])
+	return path
+
+
+## A connected group of blocks around the start, wider than tall.
+static func _blob(start: Vector2i, inside: Dictionary[Vector2i, bool], size: int, rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var blob: Array[Vector2i] = [start]
+	var edge: Array[Vector2i] = [start]
+	while blob.size() < size and not edge.is_empty():
+		var at := edge[rng.randi() % edge.size()]
+		var options: Array[Vector2i] = []
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if inside.has(at + d) and at + d not in blob:
+				options.append(at + d)
+		if options.is_empty():
+			edge.erase(at)
+			continue
+		var next := options[rng.randi() % options.size()]
+		blob.append(next)
+		edge.append(next)
+	return blob
+
+
 ## Mirrored pairs of special bricks. They never touch each other, so solid ones cannot form a wall.
-static func _place(special: Dictionary[Vector2i, String], key: String, pairs: int, inside: Dictionary[Vector2i, bool],
+static func _place(special: Dictionary[Vector2i, String], id: String, pairs: int, inside: Dictionary[Vector2i, bool],
 		rng: RandomNumberGenerator) -> void:
 	var cells := inside.keys()
 	if cells.is_empty():
@@ -150,7 +270,7 @@ static func _place(special: Dictionary[Vector2i, String], key: String, pairs: in
 			for other in special:
 				free = free and maxi(absi(other.x - cell.x), absi(other.y - cell.y)) > 1
 			if free:
-				special[cell] = key
+				special[cell] = id
 				break
 
 

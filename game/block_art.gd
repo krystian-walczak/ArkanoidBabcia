@@ -27,6 +27,9 @@ const CRACK_A: Array[Vector2i] = [Vector2i(9, 1), Vector2i(10, 2), Vector2i(9, 3
 const CRACK_B: Array[Vector2i] = [Vector2i(3, 1), Vector2i(4, 2), Vector2i(4, 3), Vector2i(5, 4), Vector2i(6, 5), Vector2i(7, 6),
 	Vector2i(18, 4), Vector2i(19, 5), Vector2i(19, 6), Vector2i(20, 7), Vector2i(21, 7), Vector2i(17, 9), Vector2i(18, 8)]
 
+## Tinted materials with a light that runs across the level picture.
+const SHINY: Array[String] = ["classic", "gummy", "balloon"]
+
 static var _made: Dictionary[String, ImageTexture] = {}
 
 
@@ -39,7 +42,9 @@ static func texture(id: String, color: Color, damage: int = 0, frame: int = 0) -
 
 ## Animation pictures. The bell has three positions: left, middle and right.
 static func frames(id: String) -> Array:
-	return [-1, 0, 1] if id == "bell" else range(int(Materials.TABLE[id].get("frames", 1)))
+	if id == "bell":
+		return [-1, 0, 1]
+	return range(3 if id in SHINY else int(Materials.TABLE[id].get("frames", 1)))
 
 
 static func prepare(blocks: Array) -> void:
@@ -70,6 +75,8 @@ static func image(id: String, color: Color, damage: int = 0, frame: int = 0) -> 
 			if c.a > 0.0:
 				img.set_pixel(x, y, c)
 	_symbol(img, id, color, damage, frame)
+	if frame > 0 and id in SHINY:
+		_shine(img, frame)
 	_outline(img)
 	return img
 
@@ -87,10 +94,6 @@ static func _pixel(id: String, x: int, y: int, color: Color, light: Color, dark:
 			if y >= 7 and (x + y) % 2 == 0 and bevel == color:
 				return color.lerp(dark, 0.5)
 			return Color.WHITE if y == 3 and x > 2 and x < 9 else bevel
-		"tough":
-			if y == 3 or x == 4 or x == 5:
-				bevel = light if y < H - 4 and x < W - 5 else bevel
-			return dark if (y == H - 4 and x > 4) or (x == W - 6 and y > 3) else bevel
 		"wood":
 			# A long splinter is missing after the first hit.
 			if damage > 0 and y <= 3 and x > 12 - y * 2 and x < 19 - y:
@@ -132,7 +135,7 @@ static func _pixel(id: String, x: int, y: int, color: Color, light: Color, dark:
 				return Color(light.lerp(Color.WHITE, 0.6), 1.0)
 			if x + y == 11 or x + y == 12 or x + y == 18:
 				return Color(1, 1, 1, 0.95)
-			return Color(color, 0.42)
+			return Color(color, 0.55)
 		"balloon":
 			var p := Vector2((x - 11.5) / 9.5, (y - 4.8) / 4.2)
 			if p.length() > 1.0:
@@ -215,6 +218,15 @@ static func _pixel(id: String, x: int, y: int, color: Color, light: Color, dark:
 	return bevel
 
 
+## A band of light in two positions. The view lets it run across the whole picture.
+static func _shine(img: Image, frame: int) -> void:
+	for y in range(1, H - 1):
+		for x in range(1, W - 1):
+			var c := img.get_pixel(x, y)
+			if c.a > 0.0 and posmod(x + y - frame * 12, 48) < 7:
+				img.set_pixel(x, y, Color(c.lerp(Color.WHITE, 0.6), c.a))
+
+
 static func _symbol(img: Image, id: String, color: Color, damage: int, frame: int) -> void:
 	match id:
 		"ice":
@@ -242,7 +254,7 @@ static func _symbol(img: Image, id: String, color: Color, damage: int, frame: in
 		for p in CRACK_SIDE:
 			if img.get_pixelv(p).a > 0.0:
 				img.set_pixelv(p, OUTLINE)
-	elif damage > 0 and id in ["concrete", "ice", "tough"]:
+	elif damage > 0 and id in ["concrete", "ice"]:
 		var crack := Color("103c70") if id == "ice" else OUTLINE
 		for p in CRACK_A:
 			for d: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT]:

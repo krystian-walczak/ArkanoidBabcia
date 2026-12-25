@@ -1,11 +1,11 @@
-// One character per brick, "." is empty. 26 cells per row, up to 14 rows.
-// A colour can be followed by a brick type: tough (two hits), solid or explosive.
+// One character per block, "." is empty. 26 cells per row, up to 14 rows.
+// Colour, material, or both: see core/materials.gd. Without a material it is a classic block.
 title: Kwiatki
-r = #e8384f
-y = #ffd23f
-p = #f078c8
-b = #5a8cff
-g = #38b048
+r = #ff3048
+y = #ffe030 glass
+p = #ff70d0 gummy
+b = #4890ff gummy
+g = #28c848
 
 grid:
 ..........rr..rr..........

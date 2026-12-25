@@ -24,6 +24,9 @@ const DEBRIS: Dictionary[String, Array] = {
 ## Animation pictures per second.
 const ANIMATION := {"explosive": 3.0, "electric": 5.0, "water": 4.0, "fire": 7.0, "gold": 3.0, "rainbow": 4.0}
 const WOBBLE_TIME := 0.35
+## Speed of the light that crosses the picture, and the length of its path with the pause.
+const SHINE_SPEED := 55.0
+const SHINE_GAP := 300.0
 const MAX_FX := 48
 
 class Look:
@@ -306,6 +309,9 @@ func _draw_block(cell: Vector2i, block: GameSim.Block) -> void:
 		frame = posmod(int(_time * look.speed + cell.x * 0.7 + cell.y * 1.3), look.frames.size())
 	elif block.id == "bell":
 		frame = 1
+	elif look.frames.size() == 3:
+		# The light needs two pictures to cross a block, then it moves on to the next one.
+		frame = clampi(int(fmod(_time * SHINE_SPEED, SHINE_GAP) - cell.x * 2 - cell.y) + 1, 0, 3) % 3
 	if _touched.has(cell):
 		var swing := sin(_touched[cell] * 40.0) * _touched[cell] / WOBBLE_TIME
 		if block.id == "bell":

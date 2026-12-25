@@ -46,6 +46,9 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
 
 Level overview: `--script res://tools/contact_sheet.gd -- C:/full/path/docs/levels.png` (needs a window). Add a first level
 number, such as 31, to see generated ones.
+Chains of every level: `--headless --script res://tools/chain_report.gd`; its table is in `docs/LEVELS.md`. The rules for
+levels (at most 6 materials, reachable chain of 3 or more, 36% limit except 10, 20 and 30) are tests: `_chains_a` to `_c`.
+`tests/bot_marathon.gd -- 30 100` plays generated levels: start ten parts in parallel for 1000 levels.
 Bricks are twice as wide as tall, so a picture 14 rows high should be about 8-14 cells wide.
 Never shield bricks from below with a wide row of solid ones.
 

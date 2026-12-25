@@ -37,9 +37,7 @@ const TABLE: Dictionary[String, Dictionary] = {
 		"radius": "bell_radius", "conducts": true, "debris": "chip"},
 	"gold": {"name": "Złoto", "text": "dużo punktów!", "hits": 2, "color": "ffd020", "bonus": "gold_points", "conducts": true, "debris": "coin", "frames": 4},
 	"gift": {"name": "Prezent", "text": "zawsze coś z niego wypada", "hits": 1, "color": "d828a0", "drop": "any", "debris": "rag"},
-	"rainbow": {"name": "Tęcza", "text": "zawsze daje coś dobrego", "hits": 1, "color": "f4f4fa", "drop": "good", "debris": "confetti", "frames": 6},
-	# The two-hit brick of the first 30 levels. It disappears when the levels are rebuilt.
-	"tough": {"name": "", "text": "", "hits": 2, "color": "38b048", "tint": true, "debris": "chip", "legacy": true}}
+	"rainbow": {"name": "Tęcza", "text": "zawsze daje coś dobrego", "hits": 1, "color": "f4f4fa", "drop": "good", "debris": "confetti", "frames": 6}}
 
 ## Names used by older level files.
 const ALIASES: Dictionary[String, String] = {"normal": "classic", "solid": "steel"}
@@ -52,9 +50,7 @@ static func canonical(id: String) -> String:
 ## The 20 real materials in display order.
 static func all() -> Array[String]:
 	var ids: Array[String] = []
-	for id in TABLE:
-		if not TABLE[id].has("legacy"):
-			ids.append(id)
+	ids.assign(TABLE.keys())
 	return ids
 
 

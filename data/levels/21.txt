@@ -1,22 +1,22 @@
 title: Lody
-T = #e0b888 tough
-c = #7ed8f0
-m = #9a5c34
-p = #f078c8
-r = #e8384f
-t = #e0b888
-w = #f4f4fa
+p = #ff68c0 gummy
+c = #ffe870 glass
+t = #ffc060
+m = #c07830
+I = ice
+f = firework
+x = explosive
 
 grid:
-....rr......rr......rr....
-...pppp....wwww....cccc...
-..pppppp..wwwwww..cccccc..
-..pppppp..wwwwww..cccccc..
-..pppppp..wwwwww..cccccc..
-..TTTTTT..TTTTTT..TTTTTT..
+....xx......xx......xx....
+...pppp....IIII....cccc...
+..pppppp..IIIIII..cccccc..
+..pppppp..IIIIII..cccccc..
+..pppppp..IIIIII..cccccc..
+..tttttt..tttttt..tttttt..
 ..tmtmtm..tmtmtm..tmtmtm..
 ...mtmt....mtmt....mtmt...
 ...tmtm....tmtm....tmtm...
 ....tm......tm......tm....
 ....mt......mt......mt....
-....tm......tm......tm....
+....ff......ff......ff....

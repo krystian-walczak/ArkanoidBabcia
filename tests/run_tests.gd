@@ -9,7 +9,7 @@ func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
 			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs,
 			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
-			_generated, _settings, _bot_generated_a, _bot_generated_b, _bot_generated_c]:
+			_generated, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bot_generated_a, _bot_generated_b, _bot_generated_c]:
 		var only := OS.get_cmdline_user_args()
 		if not only.is_empty() and String(test.get_method()) not in only:
 			continue
@@ -98,6 +98,7 @@ func _generated() -> void:
 	var before := PackedStringArray()
 	var titles := {}
 	var looks := {}
+	var materials := {}
 	for index in range(Generator.FIRST, Generator.FIRST + 1200):
 		var level := Generator.make(index, t)
 		_check(level != null, "level %d could not be generated" % (index + 1))
@@ -112,13 +113,23 @@ func _generated() -> void:
 			solid += row.count("#")
 		_check(symmetric and solid <= t.endless_max_solid, "level %d: symmetry or solid bricks" % (index + 1))
 		_check(level.rows != before, "level %d repeats the one before" % (index + 1))
+		var here := {}
+		for row in level.rows:
+			for key in row:
+				if key != ".":
+					here[level.material(key)] = true
+		for id: String in here:
+			materials[id] = int(materials.get(id, 0)) + 1
+		_check(here.size() <= Generator.MAX_MATERIALS, "level %d uses %d materials" % [index + 1, here.size()])
+		_check(Generator._good_chain(level, t), "level %d has no good chain" % (index + 1))
 		before = level.rows
 		titles[level.title] = true
 		looks["".join(level.rows)] = true
 	_check(Generator.make(77, t).rows == Generator.make(77, t).rows, "the same number gives the same level")
 	_check(titles.size() == Generator.THEMES.size(), "every colour theme is used")
 	_check(looks.size() > 1100, "only %d different levels" % looks.size())
-	print("  1200 levels, %d different" % looks.size())
+	print("  1200 levels, %d different, materials: %s" % [looks.size(), materials])
+	_check(materials.size() == 20, "only %d materials used" % materials.size())
 
 
 func _settings() -> void:
@@ -140,6 +151,56 @@ func _settings() -> void:
 	_check(again.load_game() and again.level == 4 and again.volume == 5 and again.vsync, "damaged settings do not lose the progress")
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(path + ".bak")
+
+
+## The rules of the brief for materials and planned chains in the handmade levels.
+func _chains_a() -> void:
+	_level_chains(range(0, 10))
+
+
+func _chains_b() -> void:
+	_level_chains(range(10, 20))
+
+
+func _chains_c() -> void:
+	_level_chains(range(20, 30))
+
+
+func _level_chains(indexes: Array) -> void:
+	for index: int in indexes:
+		var level := Level.load_file("res://data/levels/%02d.txt" % (index + 1))
+		var used := _materials_in(level)
+		_check(used.size() <= 6, "level %d uses %d materials" % [index + 1, used.size()])
+		if index < 2:
+			continue
+		var m := ChainCheck.measure(level)
+		_check(m.reachable.length >= 3, "level %d: reachable chain of only %d" % [index + 1, m.reachable.length])
+		if index in [9, 19, 29]:
+			_check(m.reachable.share >= 0.6 and m.best.share <= 0.75, "level %d: chain clears %.0f%%" % [index + 1, m.reachable.share * 100])
+		else:
+			_check(m.best.share <= 0.36, "level %d: a chain clears %.0f%%" % [index + 1, m.best.share * 100])
+
+
+func _materials_in(level: Level) -> Array:
+	var used := {}
+	for row in level.rows:
+		for key in row:
+			if key != ".":
+				used[level.material(key)] = true
+	return used.keys()
+
+
+## At most three new materials at once, all of them known after level 14.
+func _introductions() -> void:
+	var known := {}
+	for index in 14:
+		var fresh := 0
+		for id: String in _materials_in(Level.load_file("res://data/levels/%02d.txt" % (index + 1))):
+			fresh += int(not known.has(id))
+			known[id] = true
+			_check(id != "concrete" or index > 4, "concrete in level %d" % (index + 1))
+		_check(fresh <= 3, "level %d introduces %d materials" % [index + 1, fresh])
+	_check(known.size() == 20, "only %d materials by level 14" % known.size())
 
 
 func _bot_generated_a() -> void:
@@ -457,7 +518,7 @@ func _typed(rows: PackedStringArray) -> GameSim:
 	var sim := _sim(["a" + ".".repeat(25)])
 	var level := _grid(rows)
 	level.colors = {"a": Color.RED, "t": Color.RED, "s": Color.RED, "e": Color.RED}
-	level.types = {"a": "classic", "t": "tough", "s": "steel", "e": "explosive"}
+	level.types = {"a": "classic", "t": "wood", "s": "steel", "e": "explosive"}
 	sim.start(level, sim.tuning, 0)
 	return sim
 

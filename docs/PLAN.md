@@ -7,7 +7,7 @@ Status: the first brief is done. Gameplay update 1 (`docs/SPEC_UPDATE1.md`) is i
 1. [x] Paddle bounce audit and fix, bounce overlay (F6).
 2. [x] 20 block materials, intro cards, "Klocki" page, block test level, `docs/blocks.png`.
 3. [x] Chain reactions, effects, labels, sandbox (F7). STOP for the user's test.
-4. [ ] Rework the 30 levels and the generator, largest chain of each level, new contact sheet.
+4. [x] Rework the 30 levels and the generator, largest chain of each level (`docs/LEVELS.md`), new contact sheet.
 5. [ ] Shrinking arena.
 6. [ ] Robot voice. Ask before installing eSpeak NG.
 7. [ ] Final checks and the gift build.
@@ -22,7 +22,9 @@ Decisions:
 - Only blocks that react count for "Reakcja x5!". Blocks that are just damaged do not.
 - Fire and water leave materials without a rule alone. Explosions destroy, everything else gives one hit.
 - A bell takes a hit from blocks with at least two left, so it never destroys. Bells set off other bells.
-- Two-hit bricks of the first 30 levels keep their look as the hidden material `tough` until part 4.
+- Some pictures changed places so that materials arrive gradually: snowman 9, cake 10, lighthouse 14, cat 16, mushroom 28.
+- Endless levels: gummy, glass or balloons fill whole colour zones; one of seven reactive groups (fuse, pool, wood, ice,
+  lights, rockets, beach) starts at a block that is open from below. Its chain clears at most 40%. At most 6 materials.
 - Chain bonus: 10 points for the second reaction, 20 for the third, and so on up to 200.
 
 ## Decisions
@@ -76,7 +78,7 @@ cursor. Tune at milestone 2; fall back to a confined hidden cursor if it feels w
   screen, whole photo over a blurred fill. Only the newest copy is kept in `%APPDATA%/ArkanoidBabcia/tapeta`.
 - Album: 6 photos per page, each photo once. The placeholder and damaged files cannot be saved.
 - Endless levels (`core/generator.gd`): the level number is the seed. Mirrored shapes, ten colour themes in a
-  fixed order, budgets for tough, explosive and solid bricks that grow over 20 levels. `check()` rejects bad ones.
+  fixed order, budgets for two-hit and solid blocks that grow over 20 levels. `check()` rejects bad ones.
 - Settings live in the save file. Older or damaged settings fall back to defaults without losing progress.
 - Timers stand still while the ball waits on the paddle after a lost life.
 - With at most 6 bricks left and 12 s without a hit: first a laser capsule drops, next time a brick breaks.

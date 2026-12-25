@@ -1,10 +1,11 @@
 title: Tęcza
-W = #f4f4fa tough
-g = #38b048
-o = #f5903d
-r = #e8384f
-w = #f4f4fa
-y = #ffd23f
+r = #ff3040
+o = #ff9020
+y = #ffe830 glass
+g = #30d858
+w = #f0f4ff balloon
+e = electric
+~ = water
 
 grid:
 .....rrrrrrrrrrrrrrrr.....
@@ -12,7 +13,7 @@ grid:
 ..rrooyyyyyyyyyyyyyyoorr..
 .rrooyyggggggggggggyyoorr.
 .rooyygg..........ggyyoor.
-rrooyygg..........ggyyoorr
 rooyygg............ggyyoor
-wwwwwwwww........wwwwwwwww
-.WWWWWWW..........WWWWWWW.
+wwwwwwww..........wwwwwwww
+w~~e~~~~w........w~~~~e~~w
+.w~~e~~w..........w~~e~~w.
