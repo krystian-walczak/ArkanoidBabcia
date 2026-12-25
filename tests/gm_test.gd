@@ -1,0 +1,101 @@
+extends SceneTree
+## Drives the real game scene with simulated keys and mouse, including Game Master mode.
+## Run: godot --headless --path . --script res://tests/gm_test.gd
+
+const SAVE := "user://gm_test.cfg"
+
+var _failures := 0
+var _main: Node
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	DirAccess.remove_absolute(SAVE)
+	_main = load("res://game/main.tscn").instantiate()
+	_main.pause_on_focus_loss = false
+	_main.tuning_file_override = SAVE
+	root.add_child(_main)
+	await _frames(3)
+	_main._on_chosen("play")
+	await _frames(2)
+
+	var x: float = _main.sim.paddle_x
+	await _mouse(90.0)
+	var expected: float = 90.0 * 640.0 / _main._game_rect.size.x
+	_check(absf(_main.sim.paddle_x - x - expected) < 0.01, "mouse moves the paddle 1:1")
+	await _key(KEY_SPACE)
+	_check(not _main.sim.has_stuck_ball(), "Space launches the ball")
+
+	await _key(KEY_F1)
+	_check(_main.gm.visible, "F1 opens the panel")
+	x = _main.sim.paddle_x
+	var ball: Vector2 = _main.sim.balls[0].pos
+	await _mouse(200.0)
+	_check(_main.sim.paddle_x == x and _main.sim.balls[0].pos == ball, "game is frozen while the panel is open")
+
+	_main.gm._rows["easy_ball_speed"].slider.value = 300.0
+	_main.gm._rows["easy_paddle_width"].slider.value = 120.0
+	_check(_main.sim.ball_speed() == 300.0 and _main.sim.paddle_width() == 120.0, "sliders change the running game")
+	_main._on_gm_command("save")
+	_check(FileAccess.get_file_as_string(SAVE).contains("easy_ball_speed=300"), "Save writes a readable file")
+	_main._on_gm_command("defaults")
+	_check(_main.sim.ball_speed() == 170.0, "Defaults restores the original value")
+	_main._on_gm_command("revert")
+	_check(_main.sim.ball_speed() == 300.0, "Undo unsaved restores the saved value")
+
+	await _key(KEY_F1)
+	_check(not _main.gm.visible, "F1 closes the panel")
+	x = _main.sim.paddle_x
+	await _frames(1)
+	_check(_main.sim.paddle_x == x, "paddle does not jump when the panel closes")
+	var before: int = _main.sim.bricks.size()
+	await _key(KEY_F3)
+	_check(_main.sim.bricks.size() <= before - 10, "F3 clears 10 bricks")
+	await _key(KEY_ESCAPE)
+	_check(_main.state == 2, "Esc pauses")
+	await _key(KEY_ESCAPE)
+	_check(_main.state == 1, "Esc resumes")
+	await _key(KEY_F2)
+	_check(_main.state == 4, "F2 wins the level")
+	await create_timer(2.2).timeout
+	_check(_main.state == 5, "reward screen appears")
+	await create_timer(1.0).timeout
+	_check(_main.state == 5, "reward screen waits for the player")
+
+	_main.gm_enabled = false
+	_main._on_chosen("next")
+	await _key(KEY_F1)
+	_check(not _main.gm.visible, "F1 does nothing without Game Master mode")
+	DirAccess.remove_absolute(SAVE)
+	print("GM TEST PASSED" if _failures == 0 else "GM TEST FAILED")
+	quit(mini(_failures, 1))
+
+
+func _check(ok: bool, what: String) -> void:
+	print("  ok: " if ok else "  FAIL: ", what)
+	_failures += int(not ok)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _key(code: Key) -> void:
+	for pressed: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.pressed = pressed
+		Input.parse_input_event(e)
+		await _frames(2)
+
+
+func _mouse(dx: float) -> void:
+	var e := InputEventMouseMotion.new()
+	e.relative = Vector2(dx, 0)
+	_main._input(e)
+	await _frames(2)

@@ -28,12 +28,18 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
 
     $godot = "C:\Apps\Godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe"
     & $godot --headless --path . --import                                  # after adding assets or a class_name
-    & $godot --headless --path . --script res://tests/smoke_test.gd        # exit code 0 = pass
+    & $godot --headless --path . --script res://tests/run_tests.gd        # simulation and data tests, exit code 0 = pass
+    & $godot --headless --path . --script res://tests/gm_test.gd          # real scene, keys, mouse, Game Master
+    & $godot --path . --script res://tests/screenshots.gd -- C:/some/folder 1920x1080
+    & $godot --path . --script res://tests/benchmark.gd                   # frame times, run it alone
     & $godot --path .                                                      # play
     & $godot --editor --path .                                             # editor
     & $godot --headless --path . --export-release "Windows" release/ArkanoidBabcia/ArkanoidBabcia.exe
 
-Export needs the 4.8 export templates and the "Windows" preset (added in milestone 2).
+Run slow checks in parallel: `run_tests.gd -- _test_name ...` runs only those tests, and
+screenshots take one size per process.
+
+Export needs the 4.8 export templates (not installed as of milestone 2).
 Godot can print errors and still exit with 0, so check output for `SCRIPT ERROR` and `ERROR`.
 
 ## Architecture
@@ -42,19 +48,28 @@ Godot can print errors and still exit with 0, so check output for `SCRIPT ERROR`
   input and a time step, returns events. Everything here is testable headless.
 - `game/`: nodes that feed input to the simulation and draw its state and events.
 - `ui/`: menus, HUD, reward screen, Album. `photos/`: loading, EXIF, reveal shaders, saving.
-- `data/`: `tuning.tres` (all tuning values) and `levels/*.txt`.
+- `data/`: `levels/*.txt` and `tuning.cfg` (values saved from Game Master mode).
+- `core/tuning.gd`: every tuning value with its default and range.
 - `tools/`: sound generator, placeholder photos, contact sheet, HEIC converter, wallpaper helper.
 - `tests/`: headless tests and the autoplay bot.
 
 Layers, back to front: native-resolution photo, 640x360 gameplay SubViewport at integer
 scale with nearest filtering, native-resolution UI.
 
+## Game Master mode
+
+Developer panel (F1) with live sliders, bot, and shortcuts F2-F5. Always on when run from Godot.
+In the exported game it needs a file named `gamemaster.txt` beside the .exe, or `-- --gm`.
+Save writes `data/tuning.cfg` in development, or `tuning.cfg` beside the .exe, which overrides it.
+Every new feature adds its tuning values and a way to trigger it here. Never ship `gamemaster.txt`.
+
 ## Conventions
 
 - Tabs, static types everywhere, `snake_case` files.
 - Gameplay runs in `_process` with sub-steps, never `_physics_process`.
 - Simulation uses floats; snap to pixels only when drawing.
-- No magic gameplay numbers in code: they go in `data/tuning.tres`.
+- No magic gameplay numbers in code: they go in `core/tuning.gd`. An `@export_range` value there
+  gets a Game Master slider automatically.
 - Input actions: `move_left`, `move_right`, `primary` (launch and fire), `pause`.
 - Commit `.uid` and `.import` files, never `.godot/` or `release/`.
 - The user may have the editor open: re-read `.tscn` and `project.godot` before editing.

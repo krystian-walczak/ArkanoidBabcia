@@ -1,6 +1,6 @@
 # Plan
 
-Status: milestone 1 done, waiting for the user's approval. No game code yet.
+Status: milestone 2 built and tested, except the Windows .exe, which needs the export templates.
 
 ## Decisions
 
@@ -20,6 +20,8 @@ Status: milestone 1 done, waiting for the user's approval. No game code yet.
 | Wallpaper framing | Compose the full photo over its blurred copy at screen size | Faces are never cropped |
 | Sounds | GDScript generator writes WAV files kept in the repo | Python is not installed, none needed |
 | HEIC | PowerShell script using the Windows image codecs | HEIF and HEVC extensions are already installed here |
+| Text font | Godot's built-in font (Open Sans); Pixelify Sans only for the title | In Pixelify Sans "Graj" reads as "Braj" |
+| Tuning | Defaults and ranges in `core/tuning.gd`, saved overrides in `tuning.cfg` | Sliders build themselves, the file is readable |
 | Tests | Small own headless runner | No third-party addon |
 
 Risk: captured mouse mode uses raw movement, so paddle speed can differ from the desktop
@@ -54,11 +56,11 @@ Clarity follows the share of destroyed bricks: vague up to 50%, recognisable at 
 ## Milestones
 
 1. [x] Setup, CLAUDE.md, plan. STOP.
-2. [ ] Playable slice. Order: tuning data, collision core with tests, paddle and input, one level
+2. [~] Playable slice plus Game Master mode (added at the user's request). Order: tuning data, collision core with tests, paddle and input, one level
    (flower), blur reveal, HUD, reward screen, basic sounds, export. "Zapisz zdjęcie" and
    "Ustaw jako tapetę" stay hidden until milestone 5. STOP.
-3. [ ] Power-ups, brick types, help for the last bricks, difficulty, autosave.
-4. [ ] 30 levels, validator, autoplay bot clears each one, contact sheet. STOP.
+3. [ ] Power-ups, brick types, help for the last bricks, difficulty menu, autosave. Game Master: trigger any power-up.
+4. [ ] 30 levels, Game Master level picker, validator, autoplay bot clears each one, contact sheet. STOP.
 5. [ ] All reveal effects, photo pipeline, captions, Album, saving, wallpaper, HEIC script.
 6. [ ] Endless generator with 1000+ checked levels, visual polish, settings.
 7. [ ] Screenshots at all four resolutions, full test run, README, CZYTAJ.txt, release.

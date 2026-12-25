@@ -1,0 +1,108 @@
+class_name Tuning
+extends Resource
+## Every gameplay tuning value. Each exported range becomes a slider in Game Master mode.
+## Defaults live here; saved changes go to a readable tuning.cfg that overrides them.
+
+@export_group("Łatwy")
+@export_range(80, 400, 5) var easy_ball_speed: float = 170.0
+@export_range(30, 200, 2) var easy_paddle_width: float = 88.0
+@export_range(1, 9, 1) var easy_lives: int = 5
+
+@export_group("Normalny")
+@export_range(80, 400, 5) var normal_ball_speed: float = 210.0
+@export_range(30, 200, 2) var normal_paddle_width: float = 72.0
+@export_range(1, 9, 1) var normal_lives: int = 4
+
+@export_group("Trudny")
+@export_range(80, 400, 5) var hard_ball_speed: float = 250.0
+@export_range(30, 200, 2) var hard_paddle_width: float = 60.0
+@export_range(1, 9, 1) var hard_lives: int = 3
+
+@export_group("Ball")
+@export_range(2, 10, 0.5) var ball_radius: float = 5.0
+@export_range(30, 70, 1) var max_bounce_angle: float = 60.0
+@export_range(2, 20, 0.5) var loop_nudge_after: float = 7.0
+@export_range(1, 20, 1) var loop_nudge_angle: float = 8.0
+
+@export_group("Mouse and keyboard")
+@export_range(0.2, 3, 0.05) var mouse_sensitivity: float = 1.0
+@export_range(20, 600, 10) var key_start_speed: float = 180.0
+@export_range(100, 1200, 10) var key_max_speed: float = 520.0
+@export_range(0, 0.5, 0.01) var key_ramp_time: float = 0.12
+
+@export_group("Photo reveal")
+@export_range(0.2, 1, 0.05) var photo_brightness: float = 0.5
+@export_range(0, 1, 0.01) var clarity_at_50_percent: float = 0.25
+@export_range(0, 1, 0.01) var clarity_at_70_percent: float = 0.6
+@export_range(0, 1, 0.01) var clarity_at_last_brick: float = 0.85
+@export_range(0.5, 12, 0.5) var reveal_smoothing: float = 3.0
+
+@export_group("Effects")
+@export_range(0, 4, 0.5) var shake_pixels: float = 1.0
+@export_range(0, 16, 1) var particles_per_brick: int = 6
+@export_range(0, 1, 0.05) var sound_volume: float = 0.7
+@export_range(0, 0.3, 0.01) var pitch_variation: float = 0.06
+
+@export_group("Score")
+@export_range(0, 100, 5) var brick_points: int = 10
+
+
+## The adjustable values in order: {name, group, min, max, step}.
+func entries() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var group := ""
+	for p: Dictionary in get_property_list():
+		var usage: int = p.usage
+		if usage & PROPERTY_USAGE_GROUP:
+			group = p.name
+		elif usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.hint == PROPERTY_HINT_RANGE:
+			var r: PackedStringArray = (p.hint_string as String).split(",")
+			result.append({"name": p.name, "group": group,
+				"min": r[0].to_float(), "max": r[1].to_float(), "step": r[2].to_float()})
+	return result
+
+
+func save_to(path: String) -> Error:
+	var file := ConfigFile.new()
+	for e in entries():
+		file.set_value(e.group, e.name, get(e.name))
+	return file.save(path)
+
+
+## Applies saved values. Unknown or broken entries are ignored, others are kept in range.
+func load_from(path: String) -> bool:
+	var file := ConfigFile.new()
+	if not FileAccess.file_exists(path) or file.load(path) != OK:
+		return false
+	for e in entries():
+		var value: Variant = file.get_value(e.group, e.name, get(e.name))
+		if value is float or value is int:
+			set(e.name, clampf(value, e.min, e.max))
+	return true
+
+
+func reset() -> void:
+	var defaults := Tuning.new()
+	for e in entries():
+		set(e.name, defaults.get(e.name))
+
+
+func ball_speed(difficulty: int) -> float:
+	return [easy_ball_speed, normal_ball_speed, hard_ball_speed][difficulty]
+
+
+func paddle_width(difficulty: int) -> float:
+	return [easy_paddle_width, normal_paddle_width, hard_paddle_width][difficulty]
+
+
+func lives(difficulty: int) -> int:
+	return [easy_lives, normal_lives, hard_lives][difficulty]
+
+
+## How clear the photo is (0-1) for a share of destroyed bricks (0-1).
+func clarity(progress: float) -> float:
+	if progress < 0.5:
+		return remap(progress, 0.0, 0.5, 0.0, clarity_at_50_percent)
+	if progress < 0.7:
+		return remap(progress, 0.5, 0.7, clarity_at_50_percent, clarity_at_70_percent)
+	return remap(progress, 0.7, 1.0, clarity_at_70_percent, clarity_at_last_brick)

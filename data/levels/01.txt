@@ -1,0 +1,22 @@
+// One character per brick, "." is empty. 26 cells per row, up to 14 rows.
+title: Kwiatki
+r = #e8384f
+y = #ffd23f
+p = #f078c8
+b = #5a8cff
+g = #38b048
+
+grid:
+..........rr..rr..........
+.........rrrrrrrr.........
+.........rrryyrrr.........
+..p.p.....ryyyyr.....b.b..
+.ppppp...rrryyrrr...bbbbb.
+.ppypp...rrrrrrrr...bbybb.
+.ppppp....rr..rr....bbbbb.
+..p.p.......gg.......b.b..
+...g.....g..gg..g.....g...
+.g.g.....gg.gg.gg.....g.g.
+.ggg......gggggg......ggg.
+...g........gg........g...
+...g........gg........g...
