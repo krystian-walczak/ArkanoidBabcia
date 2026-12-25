@@ -1,0 +1,13 @@
+.godot/
+.claude/settings.local.json
+*.tmp
+
+# Real family photos: never commit
+[Zz]djecia/
+[Zz]djęcia/
+*.heic
+*.HEIC
+
+# Build output
+/build/
+/release/

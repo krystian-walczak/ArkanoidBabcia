@@ -1,0 +1,60 @@
+# ArkanoidBabcia
+
+Arkanoid-style brick breaker for Windows, a surprise gift for the user's grandma.
+Clearing bricks reveals a family photo. Godot 4.8 standard build, typed GDScript.
+
+- `docs/SPEC.md`: the user's full brief. It is the authority; read the relevant section before each milestone.
+- `docs/PLAN.md`: architecture decisions, tuning rules, milestone status. Keep it up to date.
+
+Priorities when they conflict: 1. snappy low-latency controls, 2. readable and forgiving
+for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit look.
+
+## Hard rules
+
+- Never open, list, commit or upload the real photo folder (`zdjecia/`). Develop only with
+  generated placeholders in `dev_photos/`.
+- Fully offline game: no networking code, telemetry or online services.
+- Windows only, portable: unzip and run. No installer, no admin rights.
+- No background music, sound effects only.
+- Original art and sound only. Nothing copied from Arkanoid or Sega games.
+- No RigidBody2D, physics materials or engine-driven bounces.
+- Player-facing text in Polish with correct plurals. Code, comments and docs in English.
+- No instant-death power-up. Progress and unlocked photos are never lost.
+- Bad or missing photos and failed saves must never crash the game.
+- Never claim something works without testing it. List what needs a check by hand.
+- Commit after each milestone. Stop for the user after milestones 1, 2 and 4.
+
+## Commands (PowerShell, from the project root)
+
+    $godot = "C:\Apps\Godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe"
+    & $godot --headless --path . --import                                  # after adding assets or a class_name
+    & $godot --headless --path . --script res://tests/smoke_test.gd        # exit code 0 = pass
+    & $godot --path .                                                      # play
+    & $godot --editor --path .                                             # editor
+    & $godot --headless --path . --export-release "Windows" release/ArkanoidBabcia/ArkanoidBabcia.exe
+
+Export needs the 4.8 export templates and the "Windows" preset (added in milestone 2).
+Godot can print errors and still exit with 0, so check output for `SCRIPT ERROR` and `ERROR`.
+
+## Architecture
+
+- `core/`: pure simulation with no nodes or rendering (ball, paddle, bricks, effects). Takes
+  input and a time step, returns events. Everything here is testable headless.
+- `game/`: nodes that feed input to the simulation and draw its state and events.
+- `ui/`: menus, HUD, reward screen, Album. `photos/`: loading, EXIF, reveal shaders, saving.
+- `data/`: `tuning.tres` (all tuning values) and `levels/*.txt`.
+- `tools/`: sound generator, placeholder photos, contact sheet, HEIC converter, wallpaper helper.
+- `tests/`: headless tests and the autoplay bot.
+
+Layers, back to front: native-resolution photo, 640x360 gameplay SubViewport at integer
+scale with nearest filtering, native-resolution UI.
+
+## Conventions
+
+- Tabs, static types everywhere, `snake_case` files.
+- Gameplay runs in `_process` with sub-steps, never `_physics_process`.
+- Simulation uses floats; snap to pixels only when drawing.
+- No magic gameplay numbers in code: they go in `data/tuning.tres`.
+- Input actions: `move_left`, `move_right`, `primary` (launch and fire), `pause`.
+- Commit `.uid` and `.import` files, never `.godot/` or `release/`.
+- The user may have the editor open: re-read `.tscn` and `project.godot` before editing.

@@ -1,0 +1,69 @@
+# Plan
+
+Status: milestone 1 done, waiting for the user's approval. No game code yet.
+
+## Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| Playfield | Whole 640x360 screen, 24 px HUD strip on top, 8 px side walls | The photo fills the screen, HUD stays out of the way |
+| Bricks | 26x14 grid of 24x12 px cells (624x168) from y=32; paddle near y=336 | Big readable bricks, about 130 px of open space |
+| Loop | Input events applied on arrival; simulation in `_process`, sub-stepped by distance | Lowest latency, same speed at any refresh rate |
+| Collision | Swept circle against rounded boxes; only the earliest hit counts; inner brick seams ignored | No tunnelling, no double hits |
+| Bounce | Paddle hit offset sets the angle, up to 60 degrees from vertical; a minimum vertical angle is always enforced | Predictable, no near-horizontal flight |
+| Loops | After several seconds without a brick or paddle hit, nudge the angle slightly | No endless loops off indestructible bricks |
+| Mouse | Captured mode, adding relative motion to the paddle; released in menus and on focus loss | Reversal is a sign flip, so no jump; no Windows acceleration |
+| Saves | `%APPDATA%\ArkanoidBabcia`, written to a temp file, then swapped, with a backup | Survives moving or replacing the game folder |
+| Photos in development | Exported game reads `zdjecia` beside the .exe; editor reads `dev_photos/` | Real photos are never touched |
+| Photo loading | Worker thread: decode, EXIF, downscale, blurred sides; next photo preloaded during play | No stutter |
+| Wallpaper | Tiny windowless C# helper built with the compiler included in Windows, calling SystemParametersInfo | No console flash, no .NET build of Godot |
+| Wallpaper framing | Compose the full photo over its blurred copy at screen size | Faces are never cropped |
+| Sounds | GDScript generator writes WAV files kept in the repo | Python is not installed, none needed |
+| HEIC | PowerShell script using the Windows image codecs | HEIF and HEVC extensions are already installed here |
+| Tests | Small own headless runner | No third-party addon |
+
+Risk: captured mouse mode uses raw movement, so paddle speed can differ from the desktop
+cursor. Tune at milestone 2; fall back to a confined hidden cursor if it feels wrong.
+
+## Difficulty (starting values)
+
+| | Łatwy | Normalny | Trudny |
+|---|---|---|---|
+| Ball speed, px/s | 170 | 210 | 250 |
+| Paddle width, px | 88 | 72 | 60 |
+| Lives | 5 | 4 | 3 |
+| Negative share of drops | 15% | 30% | 40% |
+
+## Power-up rules
+
+- Catching the same effect again restarts its timer; it does not get stronger.
+- Opposites cancel to normal: wide/narrow, slow/fast, big/small.
+- Reversed and slippery replace each other; the newer one wins.
+- Sticky, laser and piercing can be active together. A click releases a held ball before firing.
+- Safety floor saves one ball, then disappears.
+- Timed effects last 15 s; reversed controls 7 s with a warning in the last 1.5 s.
+- Ball speed stays within 0.7-1.4x and paddle width within 0.6-1.6x of the difficulty's base.
+- Losing the last ball in play clears negative effects. A new level clears everything.
+- Good capsules are round with a light rim; bad ones are angular with a dark spiked rim.
+
+## Reveal
+
+Clarity follows the share of destroyed bricks: vague up to 50%, recognisable at 60-70%, about
+85% clear at the last brick, fully sharp on the win. The displayed value is smoothed.
+
+## Milestones
+
+1. [x] Setup, CLAUDE.md, plan. STOP.
+2. [ ] Playable slice. Order: tuning data, collision core with tests, paddle and input, one level
+   (flower), blur reveal, HUD, reward screen, basic sounds, export. "Zapisz zdjęcie" and
+   "Ustaw jako tapetę" stay hidden until milestone 5. STOP.
+3. [ ] Power-ups, brick types, help for the last bricks, difficulty, autosave.
+4. [ ] 30 levels, validator, autoplay bot clears each one, contact sheet. STOP.
+5. [ ] All reveal effects, photo pipeline, captions, Album, saving, wallpaper, HEIC script.
+6. [ ] Endless generator with 1000+ checked levels, visual polish, settings.
+7. [ ] Screenshots at all four resolutions, full test run, README, CZYTAJ.txt, release.
+
+## Only the user can check
+
+Input feel, sound, setting the real wallpaper, HEIC files from a real iPhone, and a first
+start on grandma's laptop (Windows SmartScreen may warn, because the .exe is unsigned).
