@@ -16,6 +16,9 @@ func _run() -> void:
 	DirAccess.remove_absolute(SAVE)
 	_main = load("res://game/main.tscn").instantiate()
 	_main.pause_on_focus_loss = false
+	_main.save.path = "user://gm_test_save.json"
+	for file: String in ["user://gm_test_save.json", "user://gm_test_save.json.bak"]:
+		DirAccess.remove_absolute(file)
 	_main.tuning_file_override = SAVE
 	root.add_child(_main)
 	await _frames(3)
@@ -65,6 +68,22 @@ func _run() -> void:
 	await create_timer(1.0).timeout
 	_check(_main.state == 5, "reward screen waits for the player")
 
+	_check(_main.save.level == 1 and FileAccess.file_exists("user://gm_test_save.json"), "winning saves the progress")
+	_main._on_chosen("next")
+	_check(_main.level_index == 1 and _main.sim.score > 0, "next level starts and keeps the score")
+	for id in PowerUps.all():
+		_main._on_gm_command("power:" + id)
+		await _frames(2)
+	_check(_main.sim.lives == 6 and _main.sim.effects.has("slippery") == false, "every power-up can be triggered")
+	_main._on_gm_command("test")
+	await _frames(3)
+	_check(_main.testing and _main.sim.level.title == "Test", "brick test level opens")
+	_main._on_gm_command("win")
+	_check(_main.save.level == 1, "the test level does not change the progress")
+	_main._on_chosen("menu")
+	_main._on_chosen("difficulty")
+	_main._on_chosen("hard")
+	_check(_main.sim.lives == 3 and _main.save.difficulty == 2 and _main.state == 0, "difficulty is applied and saved")
 	_main.gm_enabled = false
 	_main._on_chosen("next")
 	await _key(KEY_F1)

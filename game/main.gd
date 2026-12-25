@@ -7,10 +7,17 @@ const GAME_SIZE := Vector2(640, 360)
 const MAX_FRAME := 0.05
 const REWARD_DELAY := 1.8
 const SHIPPED_TUNING := "res://data/tuning.cfg"
-const LEVEL_FILE := "res://data/levels/01.txt"
+const LEVEL_DIR := "res://data/levels/"
+const TEST_LEVEL := "res://data/test_level.txt"
+const MESSAGE_TIME := 2.2
+const DIFFICULTIES: Array[String] = ["Łatwy", "Normalny", "Trudny"]
 
 var tuning := Tuning.new()
 var sim := GameSim.new()
+var save := SaveGame.new()
+## The level being played. The brick test level is not part of the progress.
+var level_index := 0
+var testing := false
 var state := State.MENU
 var pause_on_focus_loss := true
 var gm_enabled := false
@@ -35,6 +42,10 @@ var _key_direction := 0.0
 var _clarity := 0.0
 var _brightness := 0.5
 var _win_time := 0.0
+var _levels: Array[String] = []
+var _message := ""
+var _message_good := true
+var _message_time := 0.0
 
 
 func _ready() -> void:
@@ -45,7 +56,14 @@ func _ready() -> void:
 		or "--gm" in OS.get_cmdline_user_args()
 	_font.base_font = ThemeDB.fallback_font
 	_font.variation_embolden = 0.6
+	for file in DirAccess.get_files_at(LEVEL_DIR):
+		if file.ends_with(".txt"):
+			_levels.append(file)
+	_levels.sort()
+	save.load_game()
 	_build_scene()
+	gm.set_difficulty(save.difficulty)
+	level_index = save.level
 	start_level()
 	_set_state(State.MENU)
 	get_window().size_changed.connect(_layout)
@@ -96,6 +114,7 @@ func _build_scene() -> void:
 
 	var front := _layer(1)
 	front.add_child(screens)
+	screens.move_texts_to(back)
 	screens.chosen.connect(_on_chosen)
 	sfx.tuning = tuning
 	add_child(sfx)
@@ -163,7 +182,10 @@ func _draw_border() -> void:
 
 
 func start_level() -> void:
-	sim.start(Level.load_file(LEVEL_FILE), tuning, gm.difficulty, randi())
+	# Until all levels exist, the game starts over after the last one.
+	var file := TEST_LEVEL if testing else LEVEL_DIR + _levels[level_index % _levels.size()]
+	sim.start(Level.load_file(file), tuning, gm.difficulty, randi(), save.score)
+	_message_time = 0.0
 	view.show_sim(sim)
 	_clarity = tuning.clarity(0.0)
 	_brightness = tuning.photo_brightness
@@ -174,7 +196,7 @@ func _set_state(next: State) -> void:
 	state = next
 	match next:
 		State.MENU:
-			screens.open("menu")
+			screens.open("menu", {"started": save.level > 0, "difficulty": DIFFICULTIES[save.difficulty]})
 		State.PAUSED:
 			screens.open("pause")
 		State.LOST:
@@ -264,10 +286,15 @@ func _play(dt: float) -> void:
 	if gm.bot or gm.visible:
 		if sim.has_stuck_ball():
 			sim.primary()
+		sim.fire()
 		move = _bot.paddle_delta(sim, dt)
 	else:
 		move = _mouse_move * tuning.mouse_sensitivity * GAME_SIZE.x / _game_rect.size.x + _keyboard_move(dt)
+		# Holding the button keeps firing, which is easier than fast clicking.
+		if Input.is_action_pressed("primary") and not sim.has_stuck_ball():
+			sim.fire()
 	_mouse_move = 0.0
+	_message_time -= dt
 	sim.god_mode = gm.endless_lives
 	sim.step(dt, move)
 	_handle_events()
@@ -297,6 +324,25 @@ func _handle_events() -> void:
 			GameSim.Ev.BRICK:
 				sfx.play("brick", true)
 				view.brick_broken(e.cell, e.key)
+			GameSim.Ev.CRACK:
+				sfx.play("tough", true)
+			GameSim.Ev.SOLID:
+				sfx.play("solid", true)
+			GameSim.Ev.EXPLODE:
+				sfx.play("explode")
+				view.explosion(e.pos)
+			GameSim.Ev.LASER:
+				sfx.play("laser", true)
+			GameSim.Ev.FLOOR:
+				sfx.play("wall")
+			GameSim.Ev.WARNING:
+				sfx.play("warning")
+			GameSim.Ev.HELP:
+				_show_message("Mała pomoc!", true)
+			GameSim.Ev.CAUGHT:
+				var good := PowerUps.GOOD.has(e.id)
+				sfx.play("life" if e.id == "life" else ("good" if good else "bad"))
+				_show_message(PowerUps.LABELS[e.id], good)
 			GameSim.Ev.BALL_LOST:
 				if sim.lives > 0:
 					sfx.play("lost")
@@ -305,7 +351,15 @@ func _handle_events() -> void:
 				_set_state(State.LOST)
 			GameSim.Ev.WON:
 				sfx.play("win")
+				if not testing and not save.complete_level(level_index, sim.score):
+					push_warning("Could not save the progress")
 				_set_state(State.WINNING)
+
+
+func _show_message(text: String, good: bool) -> void:
+	_message = text
+	_message_good = good
+	_message_time = MESSAGE_TIME
 
 
 func _update_photo(dt: float) -> void:
@@ -328,25 +382,44 @@ func _update_hud() -> void:
 	var hint := ""
 	if state == State.PLAYING and sim.has_stuck_ball():
 		hint = "Kliknij, aby wypuścić piłkę"
-	screens.set_hud(playing, "Poziom 1", sim.score, hint)
+	screens.set_hud(playing, "Test" if testing else "Poziom %d" % (level_index + 1), sim.score, hint)
+	if not playing:
+		screens.set_message("", true)
+	elif sim.effects.has("reversed"):
+		screens.set_message("↔ Odwrócone sterowanie! %d" % ceili(sim.effects.reversed), false)
+	else:
+		screens.set_message(_message if _message_time > 0.0 else "", _message_good)
 	if gm.visible:
 		var angle := 0.0
 		if not sim.balls.is_empty():
 			var d := sim.balls[0].dir
 			angle = rad_to_deg(atan2(d.x, absf(d.y)))
 		gm.set_status("%d FPS   ball %d px/s at %d deg   bricks %d/%d   photo %d%%" % [Engine.get_frames_per_second(),
-			sim.ball_speed(), angle, sim.bricks.size(), sim.total_bricks, _clarity * 100.0])
+			sim.ball_speed(), angle, sim.left, sim.total_bricks, _clarity * 100.0])
 
 
 func _on_chosen(action: String) -> void:
 	sfx.play("click")
 	match action:
 		"play", "retry", "next":
+			if action != "retry":
+				testing = false
+				level_index = save.level
 			start_level()
 			_set_state(State.PLAYING)
 		"resume":
 			_set_state(State.PLAYING)
+		"difficulty":
+			screens.open("difficulty")
+		"easy", "normal", "hard":
+			save.difficulty = ["easy", "normal", "hard"].find(action)
+			save.save_game()
+			gm.set_difficulty(save.difficulty)
+			start_level()
+			_set_state(State.MENU)
 		"menu":
+			testing = false
+			level_index = save.level
 			start_level()
 			_set_state(State.MENU)
 		"quit":
@@ -354,6 +427,11 @@ func _on_chosen(action: String) -> void:
 
 
 func _on_gm_command(id: String) -> void:
+	if id.begins_with("power:"):
+		if state == State.PLAYING:
+			sim.apply(id.trim_prefix("power:"))
+			_handle_events()
+		return
 	match id:
 		"save":
 			var error := tuning.save_to(_tuning_file())
@@ -372,6 +450,15 @@ func _on_gm_command(id: String) -> void:
 		"restart":
 			start_level()
 			_set_state(State.PLAYING)
+		"previous", "next":
+			testing = false
+			level_index = maxi(level_index + (1 if id == "next" else -1), 0)
+			start_level()
+			_set_state(State.PLAYING)
+		"test":
+			testing = true
+			start_level()
+			_set_state(State.PLAYING)
 		"vsync":
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if gm.vsync else DisplayServer.VSYNC_DISABLED)
 		"win", "clear", "life":
@@ -382,9 +469,10 @@ func _on_gm_command(id: String) -> void:
 			elif id == "life":
 				sim.lives += 1
 			else:
-				for i in mini(10, sim.bricks.size()):
-					sim.break_brick(sim.bricks.keys().pick_random())
-				if sim.bricks.is_empty():
+				for i in mini(10, sim.left):
+					if sim.left > 0:
+						sim.hit_brick(sim.destructible_cells().pick_random(), true)
+				if sim.left == 0:
 					sim.win()
 			_handle_events()
 	gm.refresh()

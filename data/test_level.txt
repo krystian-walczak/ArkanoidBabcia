@@ -1,0 +1,14 @@
+// Every brick type side by side. Opened from Game Master mode, not part of the game.
+title: Test
+n = #5a8cff
+t = #38b048 tough
+s = #8c98b0 solid
+e = #ff8a2a explosive
+
+grid:
+nnnnnnnnnnnnnnnnnnnnnnnnnn
+nnneeennnnneeennnnneeennnn
+nnnnnnnnnnnnnnnnnnnnnnnnnn
+tttttttttttttttttttttttttt
+..........................
+ss..ss..ss......ss..ss..ss

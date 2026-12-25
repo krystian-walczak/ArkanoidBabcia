@@ -7,7 +7,8 @@ var _checks := 0
 
 func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
-			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs]:
+			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs,
+			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving]:
 		var only := OS.get_cmdline_user_args()
 		if not only.is_empty() and String(test.get_method()) not in only:
 			continue
@@ -36,6 +37,7 @@ func _grid(rows: PackedStringArray) -> Level:
 func _sim(rows: PackedStringArray, speed: float = 170.0) -> GameSim:
 	var t := Tuning.new()
 	t.easy_ball_speed = speed
+	t.drop_chance = 0.0
 	var sim := GameSim.new()
 	sim.start(_grid(rows), t, 0)
 	return sim
@@ -158,15 +160,16 @@ func _bot_clears_level() -> void:
 	seed(3)
 	for difficulty in 3:
 		var sim := GameSim.new()
-		sim.start(Level.load_file("res://data/levels/01.txt"), Tuning.new(), difficulty)
+		sim.start(Level.load_file("res://data/levels/02.txt"), Tuning.new(), difficulty)
 		sim.god_mode = true
 		var bot := Bot.new()
 		var time := 0.0
 		while not sim.finished and time < 900.0:
 			sim.primary()
+			sim.events.clear()
 			sim.step(1.0 / 60.0, bot.paddle_delta(sim, 1.0 / 60.0))
 			time += 1.0 / 60.0
-		_check(sim.finished, "bot did not finish level 1 at difficulty %d" % difficulty)
+		_check(sim.finished, "bot did not finish level 2 at difficulty %d" % difficulty)
 		print("  difficulty %d cleared by the bot in %d s" % [difficulty, time])
 
 
@@ -215,3 +218,213 @@ func _font_glyphs() -> void:
 	var font := ThemeDB.fallback_font
 	for c in "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„”–!?%":
 		_check(font.has_char(c.unicode_at(0)), "font lacks %s" % c)
+
+
+func _effect_rules() -> void:
+	for pair: Array in [["wide", "narrow"], ["slow", "fast"], ["big", "small"]]:
+		var sim := _sim(["a".repeat(26)])
+		sim.apply(pair[0])
+		_check(sim.effects.has(pair[0]), "%s not active" % pair[0])
+		sim.apply(pair[1])
+		_check(sim.effects.is_empty(), "%s and %s did not cancel" % pair)
+	var sim := _sim(["a".repeat(26)])
+	var width := sim.paddle_width()
+	sim.apply("wide")
+	var wide := sim.paddle_width()
+	sim.apply("wide")
+	_check(sim.paddle_width() == wide and wide > width, "wide paddle stacked")
+	sim.tuning.wide_factor = 2.5
+	sim.apply("fast")
+	sim.tuning.fast_factor = 2.0
+	_check(sim.paddle_width() <= width * 1.61 and sim.ball_speed() <= 170.0 * 1.41, "limits not respected")
+	sim.effects.clear()
+	sim.apply("slippery")
+	sim.apply("reversed")
+	_check(sim.effects.keys() == ["reversed"], "reversed did not replace slippery")
+	sim.apply("slippery")
+	_check(sim.effects.keys() == ["slippery"], "slippery did not replace reversed")
+	# Every effect ends on time, and a lost ball clears only the bad ones.
+	sim = _sim(["a" + ".".repeat(25)])
+	sim.god_mode = true
+	# No help with the last brick here, it would drop another laser.
+	sim.tuning.help_when_left = 0
+	_throw(sim, Vector2(500, 200), Vector2(0.2, 1))
+	for id in PowerUps.all():
+		if id not in PowerUps.INSTANT and id != "narrow" and id != "fast" and id != "small" and id != "slippery":
+			sim.apply(id)
+	_check(sim.effects.size() == 8, "expected eight effects, got %s" % [sim.effects.keys()])
+	var warned := 0
+	for i in 60 * 16:
+		sim.primary()
+		sim.step(1.0 / 60.0, 0.0)
+		for e in sim.events:
+			warned += int(e.type == GameSim.Ev.WARNING)
+		sim.events.clear()
+		if i == 60 * 8:
+			_check(not sim.effects.has("reversed"), "reversed lasted too long")
+	_check(sim.effects.is_empty() and warned == 1, "effects left: %s, warnings: %d" % [sim.effects.keys(), warned])
+	sim = _sim(["a".repeat(26)])
+	for id: String in ["wide", "fast", "reversed", "fewer"]:
+		sim.apply(id)
+	_throw(sim, Vector2(100, 350), Vector2.DOWN)
+	for i in 30:
+		sim.step(1.0 / 60.0, 0.0)
+	_check(sim.effects.keys() == ["wide"] and sim.lives == 4, "after losing a ball: %s" % [sim.effects.keys()])
+
+
+## The paddle never jumps when reversed or slippery controls start or end.
+func _controls() -> void:
+	for id: String in ["reversed", "slippery"]:
+		var sim := _sim(["a" + ".".repeat(25)])
+		sim.god_mode = true
+		_throw(sim, Vector2(500, 200), Vector2(0.2, 1))
+		sim.step(1.0 / 60.0, 10.0)
+		_check(is_equal_approx(sim.paddle_x, 330.0), "normal movement")
+		sim.apply(id)
+		sim.step(1.0 / 60.0, 0.0)
+		_check(sim.paddle_x == 330.0, "%s: jump at the start" % id)
+		sim.step(1.0 / 60.0, 10.0)
+		if id == "reversed":
+			_check(is_equal_approx(sim.paddle_x, 320.0), "movement was not reversed")
+		else:
+			_check(sim.paddle_x > 330.0 and sim.paddle_x < 340.0, "slippery has no inertia")
+			for i in 90:
+				sim.step(1.0 / 60.0, 0.0)
+			_check(absf(sim.paddle_x - 340.0) < 0.1, "slippery loses movement")
+		var largest := 0.0
+		var ended := false
+		for i in 60 * 20:
+			var before := sim.paddle_x
+			var move := 2.0 if (i / 40) % 2 == 0 else -2.0
+			sim.step(1.0 / 60.0, move)
+			largest = maxf(largest, absf(sim.paddle_x - before))
+			if not ended and not sim.effects.has(id):
+				ended = true
+				before = sim.paddle_x
+				sim.step(1.0 / 60.0, 0.0)
+				_check(sim.paddle_x == before, "%s: jump at the end" % id)
+		_check(ended and largest <= 2.01, "%s: largest step %.2f px" % [id, largest])
+
+
+func _typed(rows: PackedStringArray) -> GameSim:
+	var sim := _sim(["a" + ".".repeat(25)])
+	var level := _grid(rows)
+	level.colors = {"a": Color.RED, "t": Color.RED, "s": Color.RED, "e": Color.RED}
+	level.types = {"a": "normal", "t": "tough", "s": "solid", "e": "explosive"}
+	sim.start(level, sim.tuning, 0)
+	return sim
+
+
+func _brick_types() -> void:
+	var test := Level.load_file("res://data/test_level.txt")
+	_check(test.errors.is_empty() and test.types.values().size() == 4, "test level: %s" % [test.errors])
+	var sim := _typed(["ts" + ".".repeat(24)])
+	_check(sim.total_bricks == 1, "solid bricks must not count")
+	sim.hit_brick(Vector2i(0, 0))
+	_check(sim.left == 1 and sim.cracked.size() == 1, "tough brick should crack first")
+	sim.hit_brick(Vector2i(1, 0))
+	_check(sim.bricks.size() == 2, "solid brick broke")
+	sim.hit_brick(Vector2i(0, 0))
+	sim.step(0.01, 0.0)
+	_check(sim.finished, "level should end with only solid bricks left")
+	sim = _typed(["aaaaaa" + ".".repeat(20), "aeteas" + ".".repeat(20), "aaaaaa" + ".".repeat(20)])
+	sim.hit_brick(Vector2i(1, 1))
+	_check(sim.bricks.size() == 9 and not sim.bricks.has(Vector2i(2, 1)), "explosion left %d bricks" % sim.bricks.size())
+	sim.hit_brick(Vector2i(3, 1))
+	_check(sim.bricks.keys().all(func(c: Vector2i) -> bool: return c.x == 5), "second explosion")
+	# One ball contact on a tough brick is one hit.
+	for x in range(20, 620, 13):
+		sim = _typed(["t".repeat(26)])
+		var b := _throw(sim, Vector2(x, 70), Vector2(0.4, -1))
+		for i in 60:
+			sim.step(1.0 / 120.0, 0.0)
+		_check(sim.left == 26 and sim.cracked.size() == 1, "double hit at x=%d" % x)
+		_check(b.dir.y > 0.0, "ball did not bounce at x=%d" % x)
+	# A piercing ball goes through, but not through solid bricks.
+	sim = _typed(["s".repeat(26), "t".repeat(26), "a".repeat(26)])
+	sim.apply("pierce")
+	var b := _throw(sim, Vector2(300, 120), Vector2(0.1, -1))
+	for i in 60:
+		sim.step(1.0 / 120.0, 0.0)
+	_check(b.dir.y > 0.0 and sim.left <= 50 and sim.bricks.size() - sim.left == 26, "piercing ball: %d left" % sim.left)
+
+
+func _last_brick_help() -> void:
+	var sim := _sim(["a.a" + ".".repeat(23)])
+	sim.god_mode = true
+	_throw(sim, Vector2(500, 200), Vector2(0.0, 1))
+	sim.tuning.loop_nudge_after = 1000.0
+	var helped := 0
+	for i in 60 * 120:
+		sim.step(1.0 / 60.0, 0.0)
+		for e in sim.events:
+			helped += int(e.type == GameSim.Ev.HELP)
+		sim.events.clear()
+		if sim.finished:
+			break
+	_check(sim.finished and helped >= 2, "help did not finish the level (%d)" % helped)
+
+
+func _items() -> void:
+	var sim := _sim(["a".repeat(26)])
+	_throw(sim, Vector2(320, 250), Vector2(0.1, -1))
+	sim.apply("multi")
+	_check(sim.balls.size() == 3, "multi-ball made %d balls" % sim.balls.size())
+	sim.apply("laser")
+	sim.primary()
+	_check(sim.shots.size() == 2, "laser did not fire")
+	sim.primary()
+	_check(sim.shots.size() == 2, "laser ignores its interval")
+	for i in 60:
+		sim.step(1.0 / 60.0, 0.0)
+	_check(sim.left <= 24, "laser hit nothing")
+	sim = _sim(["a".repeat(26)])
+	sim.apply("floor")
+	var b := _throw(sim, Vector2(60, 340), Vector2.DOWN)
+	for i in 20:
+		sim.step(1.0 / 60.0, 0.0)
+	_check(b.dir.y < 0.0 and sim.lives == 5 and not sim.has_floor, "safety floor")
+	sim = _sim(["a".repeat(26)])
+	sim.apply("sticky")
+	b = _throw(sim, Vector2(330, 320), Vector2.DOWN)
+	for i in 20:
+		sim.step(1.0 / 60.0, 0.0)
+	_check(b.stuck and is_equal_approx(b.stick_offset, 10.0), "ball did not stick")
+	sim.primary()
+	_check(not b.stuck and b.dir.x > 0.0, "sticky ball was not released")
+	sim.drop("life", Vector2(320, 325))
+	for i in 20:
+		sim.step(1.0 / 60.0, 0.0)
+	_check(sim.lives == 6 and sim.capsules.is_empty(), "capsule was not caught")
+	# About the configured share of bad capsules, and every kind appears.
+	var rng := RandomNumberGenerator.new()
+	var seen := {}
+	for i in 2000:
+		seen[PowerUps.pick(rng, i % 2 == 0)] = true
+	_check(seen.size() == 16 and Art.ICONS.size() == 16 and PowerUps.LABELS.size() == 16, "power-up lists differ")
+
+
+func _saving() -> void:
+	var path := "user://test_save.json"
+	for file: String in [path, path + ".bak", path + ".tmp"]:
+		DirAccess.remove_absolute(file)
+	var a := SaveGame.new()
+	a.path = path
+	_check(not a.load_game() and a.level == 0, "missing save should give a new game")
+	a.difficulty = 2
+	_check(a.complete_level(0, 500) and a.complete_level(1, 900), "could not save")
+	var b := SaveGame.new()
+	b.path = path
+	_check(b.load_game() and b.level == 2 and b.unlocked == 2 and b.score == 900 and b.difficulty == 2, "save not restored")
+	b.complete_level(0, 950)
+	_check(b.unlocked == 2, "replaying an old level lost unlocked photos")
+	b.complete_level(2, 1000)
+	for broken: String in ["", "{", "[]", "{\"level\": \"x\"}"]:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string(broken)
+		file.close()
+		var c := SaveGame.new()
+		c.path = path
+		_check(c.load_game() and c.unlocked >= 2, "backup not used for %s" % broken)
+	for file: String in [path, path + ".bak", path + ".tmp"]:
+		DirAccess.remove_absolute(file)

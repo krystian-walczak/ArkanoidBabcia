@@ -49,7 +49,8 @@ Godot can print errors and still exit with 0, so check output for `SCRIPT ERROR`
   input and a time step, returns events. Everything here is testable headless.
 - `game/`: nodes that feed input to the simulation and draw its state and events.
 - `ui/`: menus, HUD, reward screen, Album. `photos/`: loading, EXIF, reveal shaders, saving.
-- `data/`: `levels/*.txt` and `tuning.cfg` (values saved from Game Master mode).
+- `core/powerups.gd`: power-up list, drop weights and labels. `core/save_game.gd`: autosave with backup.
+- `data/`: `levels/*.txt` (a palette colour can be followed by tough, solid or explosive), `test_level.txt` and `tuning.cfg` (values saved from Game Master mode).
 - `core/tuning.gd`: every tuning value with its default and range.
 - `tools/`: sound generator, placeholder photos, contact sheet, HEIC converter, wallpaper helper.
 - `tests/`: headless tests and the autoplay bot.
@@ -63,6 +64,7 @@ Developer panel (F1) with live sliders, bot, and shortcuts F2-F5. Always on when
 In the exported game it needs a file named `gamemaster.txt` beside the .exe, or `-- --gm`.
 Save writes `data/tuning.cfg` in development, or `tuning.cfg` beside the .exe, which overrides it.
 Every new feature adds its tuning values and a way to trigger it here. Never ship `gamemaster.txt`.
+Tests that open the real scene must set `main.save.path` first, or they overwrite the player's save.
 
 ## Conventions
 

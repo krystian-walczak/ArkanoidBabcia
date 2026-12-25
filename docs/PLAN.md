@@ -1,6 +1,6 @@
 # Plan
 
-Status: milestone 2 done, waiting for the user to test the feel.
+Status: milestone 3 done. Next: milestone 4, all 30 levels, then stop for review.
 
 ## Decisions
 
@@ -46,6 +46,9 @@ cursor. Tune at milestone 2; fall back to a confined hidden cursor if it feels w
 - Timed effects last 15 s; reversed controls 7 s with a warning in the last 1.5 s.
 - Ball speed stays within 0.7-1.4x and paddle width within 0.6-1.6x of the difficulty's base.
 - Losing the last ball in play clears negative effects. A new level clears everything.
+- Timers stand still while the ball waits on the paddle after a lost life.
+- With at most 6 bricks left and 12 s without a hit: first a laser capsule drops, next time a brick breaks.
+- Capsule labels are drawn behind the ball and the capsules.
 - Good capsules are round with a light rim; bad ones are angular with a dark spiked rim.
 
 ## Reveal
@@ -59,7 +62,7 @@ Clarity follows the share of destroyed bricks: vague up to 50%, recognisable at 
 2. [x] Playable slice plus Game Master mode (added at the user's request). Order: tuning data, collision core with tests, paddle and input, one level
    (flower), blur reveal, HUD, reward screen, basic sounds, export. "Zapisz zdjęcie" and
    "Ustaw jako tapetę" stay hidden until milestone 5. STOP.
-3. [ ] Power-ups, brick types, help for the last bricks, difficulty menu, autosave. Game Master: trigger any power-up.
+3. [x] Power-ups, brick types, help for the last bricks, difficulty menu, autosave. Game Master: trigger any power-up.
 4. [ ] 30 levels, Game Master level picker, validator, autoplay bot clears each one, contact sheet. STOP.
 5. [ ] All reveal effects, photo pipeline, captions, Album, saving, wallpaper, HEIC script.
 6. [ ] Endless generator with 1000+ checked levels, visual polish, settings.

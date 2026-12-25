@@ -11,10 +11,7 @@ const WALL_DARK := Color("39466a")
 var sim: GameSim
 
 var _brick_art: Dictionary[String, ImageTexture] = {}
-var _paddle_art: ImageTexture
-var _paddle_size := -1
-var _ball_art: ImageTexture
-var _ball_size := -1.0
+var _cache: Dictionary[String, ImageTexture] = {}
 var _heart := Art.heart()
 var _particles: Array[Dictionary] = []
 var _flashes: Array[Dictionary] = []
@@ -25,7 +22,9 @@ func show_sim(p_sim: GameSim) -> void:
 	sim = p_sim
 	_brick_art.clear()
 	for key in sim.level.colors:
-		_brick_art[key] = Art.brick(sim.level.colors[key])
+		var type := sim.level.types.get(key, "normal") as String
+		_brick_art[key] = Art.brick(sim.level.colors[key], type)
+		_brick_art[key + "cracked"] = Art.brick(sim.level.colors[key], type, true)
 	_particles.clear()
 	_flashes.clear()
 	_shake = 0.0
@@ -40,6 +39,14 @@ func brick_broken(cell: Vector2i, key: String) -> void:
 			"pos": center + Vector2(randf_range(-9, 9), randf_range(-3, 3)),
 			"vel": Vector2(randf_range(-70, 70), randf_range(-80, 20)),
 			"color": sim.level.colors[key], "time": randf_range(0.25, 0.45)})
+
+
+func explosion(pos: Vector2) -> void:
+	_shake = SHAKE_TIME * 1.5
+	for i in 14:
+		var a := randf() * TAU
+		_particles.append({"pos": pos, "vel": Vector2(cos(a), sin(a)) * randf_range(60, 170),
+			"color": Color("ffb030") if i % 2 == 0 else Color("fff4a8"), "time": randf_range(0.2, 0.4)})
 
 
 func animate(dt: float) -> void:
@@ -62,7 +69,8 @@ func _draw() -> void:
 		return
 	_draw_frame()
 	for cell in sim.bricks:
-		draw_texture(_brick_art[sim.bricks[cell]], GameSim.cell_rect(cell).position)
+		var key := sim.bricks[cell] + ("cracked" if sim.cracked.has(cell) else "")
+		draw_texture(_brick_art[key], GameSim.cell_rect(cell).position)
 	for f in _flashes:
 		draw_rect(GameSim.cell_rect(f.cell), Color(1, 1, 1, f.time / FLASH_TIME))
 	for p in _particles:
@@ -70,17 +78,56 @@ func _draw() -> void:
 		draw_rect(Rect2(at - Vector2.ONE, Vector2(5, 5)), Art.OUTLINE)
 		draw_rect(Rect2(at, Vector2(3, 3)), p.color)
 
-	var width := roundi(sim.paddle_width())
-	if width != _paddle_size:
-		_paddle_size = width
-		_paddle_art = Art.paddle(width)
-	draw_texture(_paddle_art, Vector2(roundf(sim.paddle_x - width * 0.5) - 1, GameSim.PADDLE_Y - 1))
-
-	if sim.tuning.ball_radius != _ball_size:
-		_ball_size = sim.tuning.ball_radius
-		_ball_art = Art.ball(_ball_size)
+	if sim.has_floor:
+		draw_rect(Rect2(8, GameSim.FLOOR_Y - 1, 624, 5), Art.OUTLINE)
+		for x in range(8, 632, 8):
+			draw_rect(Rect2(x, GameSim.FLOOR_Y, 6, 3), Color("7ff0c0"))
+	for s in sim.shots:
+		draw_rect(Rect2(s.round() - Vector2(2, 6), Vector2(4, 11)), Art.OUTLINE)
+		draw_rect(Rect2(s.round() - Vector2(1, 5), Vector2(2, 9)), Color("ff7a5a"))
+	_draw_paddle()
+	var piercing := sim.effects.has("pierce")
+	var radius := sim.ball_radius()
+	var ball := _art("ball%.2f%s" % [radius, piercing], func() -> ImageTexture: return Art.ball(radius, piercing))
 	for b in sim.balls:
-		draw_texture(_ball_art, (b.pos - _ball_art.get_size() * 0.5).round())
+		draw_texture(ball, (b.pos - ball.get_size() * 0.5).round())
+	for c in sim.capsules:
+		draw_texture(_art("capsule" + c.id, Art.capsule.bind(c.id)), (c.pos - GameSim.CAPSULE * 0.5).round())
+
+
+func _art(key: String, make: Callable) -> ImageTexture:
+	if not _cache.has(key):
+		_cache[key] = make.call()
+	return _cache[key]
+
+
+func _draw_paddle() -> void:
+	var width := roundi(sim.paddle_width())
+	var style := "normal"
+	for id: String in ["sticky", "slippery", "reversed"]:
+		if sim.effects.has(id):
+			style = id
+	# Blink while the reversed controls are about to end.
+	if style == "reversed" and sim.effects.reversed < sim.tuning.reversed_warning and fmod(sim.effects.reversed, 0.3) < 0.15:
+		style = "normal"
+	var left := roundf(sim.paddle_x - width * 0.5)
+	draw_texture(_art("paddle%d%s" % [width, style], Art.paddle.bind(width, style)), Vector2(left - 1, GameSim.PADDLE_Y - 1))
+	if sim.effects.has("laser"):
+		for x: float in [left + 4, left + width - 10]:
+			draw_rect(Rect2(x, GameSim.PADDLE_Y - 6, 6, 8), Art.OUTLINE)
+			draw_rect(Rect2(x + 1, GameSim.PADDLE_Y - 5, 4, 6), Color("ff7a5a"))
+
+
+## Icons with shrinking bars for the active timed effects, on both sides of the hearts.
+func _draw_timers() -> void:
+	var i := 0
+	for id in sim.effects:
+		var x := 118.0 + i * 26.0 if i < 5 else 390.0 + (i - 5) * 26.0
+		var full := sim.tuning.reversed_time if id == "reversed" else sim.tuning.effect_time
+		draw_texture(_art("badge" + id, Art.badge.bind(id)), Vector2(x, 3))
+		draw_rect(Rect2(x - 3, 18, 19, 4), Art.OUTLINE)
+		draw_rect(Rect2(x - 2, 19, roundf(17.0 * clampf(sim.effects[id] / full, 0.0, 1.0)), 2), Color("ffe040"))
+		i += 1
 
 
 func _draw_frame() -> void:
@@ -98,3 +145,4 @@ func _draw_frame() -> void:
 	var start := 320.0 - sim.lives * 7.0
 	for i in sim.lives:
 		draw_texture(_heart, Vector2(roundf(start + i * 14.0) + 1, 7))
+	_draw_timers()

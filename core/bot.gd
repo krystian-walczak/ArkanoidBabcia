@@ -16,24 +16,26 @@ func paddle_delta(sim: GameSim, dt: float) -> float:
 	if ball == null:
 		_was_falling = false
 		return 0.0
-	var r := sim.tuning.ball_radius
+	var r := sim.ball_radius()
 	var landing := _fold(ball.pos.x + ball.dir.x / ball.dir.y * (GameSim.PADDLE_Y - r - ball.pos.y),
 		GameSim.LEFT + r, GameSim.RIGHT - r)
 	if not _was_falling:
 		_was_falling = true
 		_aim = _choose_aim(sim, landing)
 	var limit := MAX_SPEED * dt
-	return clampf(landing - _aim - sim.paddle_x, -limit, limit)
+	var delta := clampf(landing - _aim - sim.paddle_x - sim.pending_slide, -limit, limit)
+	return -delta if sim.effects.has("reversed") else delta
 
 
 ## Offset from the paddle centre that sends the ball towards a random remaining brick.
 func _choose_aim(sim: GameSim, landing: float) -> float:
-	if sim.bricks.is_empty():
+	var cells := sim.destructible_cells()
+	if cells.is_empty():
 		return 0.0
-	var cell: Vector2i = sim.bricks.keys().pick_random()
+	var cell: Vector2i = cells.pick_random()
 	var target := GameSim.cell_rect(cell).get_center()
 	var angle := rad_to_deg(atan2(target.x - landing, GameSim.PADDLE_Y - target.y))
-	var reach := sim.paddle_width() * 0.5 + sim.tuning.ball_radius
+	var reach := sim.paddle_width() * 0.5 + sim.ball_radius()
 	return clampf(angle / sim.tuning.max_bounce_angle, -0.8, 0.8) * reach
 
 

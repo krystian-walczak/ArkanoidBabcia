@@ -24,6 +24,7 @@ var _extra_rows: Array[Dictionary] = []
 var _status := Label.new()
 var _message := Label.new()
 var _bot_box: Button
+var _pick: OptionButton
 
 
 func setup(p_tuning: Tuning) -> void:
@@ -73,6 +74,11 @@ func remember_saved() -> void:
 		_saved.set(e.name, tuning.get(e.name))
 
 
+func set_difficulty(index: int) -> void:
+	difficulty = index
+	_pick.select(index)
+
+
 func set_bot(on: bool) -> void:
 	_bot_box.button_pressed = on
 
@@ -105,9 +111,22 @@ func _build() -> void:
 	box.add_child(_message)
 	_button_row(box, [["Win", "win"], ["Clear 10", "clear"], ["+1 life", "life"], ["Restart", "restart"]])
 
+	_button_row(box, [["< Level", "previous"], ["Level >", "next"], ["Brick test", "test"]])
+	for ids: Array in [PowerUps.GOOD.keys(), PowerUps.BAD.keys()]:
+		var flow := HFlowContainer.new()
+		box.add_child(flow)
+		for id: String in ids:
+			var b := Button.new()
+			b.text = id
+			b.focus_mode = FOCUS_NONE
+			b.modulate = Color("b8ffd0") if PowerUps.GOOD.has(id) else Color("ffb0a0")
+			b.pressed.connect(func() -> void: command.emit("power:" + id))
+			flow.add_child(b)
+
 	var options := HFlowContainer.new()
 	box.add_child(options)
 	var pick := OptionButton.new()
+	_pick = pick
 	pick.focus_mode = FOCUS_NONE
 	for item: String in ["Łatwy", "Normalny", "Trudny"]:
 		pick.add_item(item)

@@ -17,6 +17,7 @@ var _hud := Control.new()
 var _level_label := Label.new()
 var _score_label := Label.new()
 var _hint := Label.new()
+var _message := Label.new()
 
 
 func _ready() -> void:
@@ -24,17 +25,20 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_hud.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_hud)
-	for label: Label in [_level_label, _score_label, _hint]:
+	for label: Label in [_level_label, _score_label, _hint, _message]:
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_hud.add_child(label)
 	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func layout(window: Vector2, p_game_rect: Rect2, base_font: Font) -> void:
 	ui_scale = minf(window.x / 1920.0, window.y / 1080.0)
 	game_rect = p_game_rect
 	theme = _make_theme(base_font)
+	_hint.theme = theme
+	_message.theme = theme
 	var unit := game_rect.size.x / 640.0
 	var strip := Vector2(200, 24) * unit
 	_level_label.position = game_rect.position + Vector2(10, 0) * unit
@@ -43,6 +47,9 @@ func layout(window: Vector2, p_game_rect: Rect2, base_font: Font) -> void:
 	_score_label.size = strip
 	_hint.position = game_rect.position + Vector2(0, 240) * unit
 	_hint.size = Vector2(640, 40) * unit
+	_message.position = game_rect.position + Vector2(0, 208) * unit
+	_message.size = Vector2(640, 34) * unit
+	_message.add_theme_font_size_override("font_size", _px(64))
 	open(_kind, _data)
 
 
@@ -53,7 +60,18 @@ func set_hud(show_it: bool, level_text: String, points: int, hint: String) -> vo
 	_hint.text = hint
 
 
-## Kinds: "menu", "pause", "lost", "reward" or "" for none.
+func set_message(text: String, good: bool) -> void:
+	_message.text = text
+	_message.modulate = Color("b8ffd0") if good else Color("ffc070")
+
+
+## Puts the hint and message on a layer behind the game, so they never cover the ball.
+func move_texts_to(layer: CanvasLayer) -> void:
+	for label: Label in [_hint, _message]:
+		label.reparent(layer, false)
+
+
+## Kinds: "menu", "pause", "difficulty", "lost", "reward" or "" for none.
 func open(kind: String, data: Dictionary = {}) -> void:
 	_kind = kind
 	_data = data
@@ -67,7 +85,10 @@ func open(kind: String, data: Dictionary = {}) -> void:
 	add_child(_content)
 	match kind:
 		"menu":
-			_card("Arkanoid Babci", 110, "", [["Graj", "play"], ["Koniec", "quit"]])
+			_card("Arkanoid Babci", 110, "", [["Graj dalej" if data.get("started", false) else "Graj", "play"],
+				["Poziom trudności: %s" % data.get("difficulty", ""), "difficulty"], ["Koniec", "quit"]])
+		"difficulty":
+			_card("Poziom trudności", 84, "", [["Łatwy", "easy"], ["Normalny", "normal"], ["Trudny", "hard"]])
 		"pause":
 			_card("Pauza", 96, "", [["Graj dalej", "resume"], ["Menu główne", "menu"]])
 		"lost":
@@ -145,7 +166,7 @@ func _button(text: String, action: String, main: bool) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = FOCUS_NONE
-	b.custom_minimum_size = Vector2(_px(680 if main else 560), _px(130 if main else 100))
+	b.custom_minimum_size = Vector2(_px(820 if main else 760), _px(130 if main else 100))
 	b.add_theme_font_size_override("font_size", _px(68 if main else 52))
 	b.pressed.connect(func() -> void: chosen.emit(action))
 	return b

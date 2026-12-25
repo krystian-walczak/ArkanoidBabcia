@@ -4,9 +4,12 @@ extends RefCounted
 
 const COLS := 26
 const ROWS := 14
+const TYPES: Array[String] = ["normal", "tough", "solid", "explosive"]
 
 var title := ""
 var colors: Dictionary[String, Color] = {}
+## Brick type for each character: normal, tough (two hits), solid or explosive.
+var types: Dictionary[String, String] = {}
 var rows: PackedStringArray = []
 var errors: PackedStringArray = []
 
@@ -34,7 +37,10 @@ static func parse(text: String) -> Level:
 			level.title = line.trim_prefix("title:").strip_edges()
 		elif line.contains("="):
 			var parts := line.split("=")
-			level.colors[parts[0].strip_edges()] = Color.from_string(parts[1].strip_edges(), Color.MAGENTA)
+			var key := parts[0].strip_edges()
+			var words := parts[1].strip_edges().split(" ", false)
+			level.colors[key] = Color.from_string(words[0], Color.MAGENTA)
+			level.types[key] = words[1] if words.size() > 1 else "normal"
 	level._validate()
 	return level
 
@@ -47,6 +53,9 @@ func brick_count() -> int:
 
 
 func _validate() -> void:
+	for key in types:
+		if types[key] not in TYPES:
+			errors.append("unknown brick type '%s'" % types[key])
 	if title.is_empty():
 		errors.append("missing title")
 	if rows.is_empty() or rows.size() > ROWS:

@@ -2,7 +2,8 @@ class_name Sfx
 extends Node
 ## Plays the generated sound effects with a slight random pitch.
 
-const IDS: Array[String] = ["paddle", "wall", "brick", "launch", "lost", "fail", "click", "win"]
+const IDS: Array[String] = ["paddle", "wall", "brick", "launch", "lost", "fail", "click", "win",
+	"good", "bad", "warning", "laser", "tough", "solid", "explode", "life"]
 
 var tuning: Tuning
 var _players: Dictionary[String, AudioStreamPlayer] = {}

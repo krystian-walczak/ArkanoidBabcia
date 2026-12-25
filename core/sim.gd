@@ -4,7 +4,8 @@ extends RefCounted
 ## Bricks and walls only flip direction components, so the ball's steepness changes only
 ## at the paddle (and in the rare loop nudge). That rules out near-horizontal flight.
 
-enum Ev { WALL, PADDLE, BRICK, LAUNCH, BALL_LOST, WON, LEVEL_LOST }
+enum Ev { WALL, PADDLE, BRICK, LAUNCH, BALL_LOST, WON, LEVEL_LOST,
+	CRACK, SOLID, EXPLODE, CAUGHT, WARNING, LASER, FLOOR, HELP }
 
 const LEFT := 8.0
 const RIGHT := 632.0
@@ -12,8 +13,10 @@ const TOP := 28.0
 const BOTTOM := 360.0
 const PADDLE_Y := 334.0
 const PADDLE_H := 10.0
+const FLOOR_Y := 352.0
 const CELL := Vector2(24, 12)
 const GRID := Vector2(8, 44)
+const CAPSULE := Vector2(28, 14)
 const NO_HIT := Vector3(INF, 0, 0)
 const MAX_SUBSTEP := 4.0
 const MAX_ANGLE_LIMIT := 72.0
@@ -27,52 +30,106 @@ class Ball:
 	var idle := 0.0
 
 
+class Capsule:
+	var id := ""
+	var pos := Vector2.ZERO
+
+
 var tuning: Tuning
 var level: Level
 var difficulty := 0
 var paddle_x := 320.0
 var balls: Array[Ball] = []
+## Palette character of each remaining brick.
 var bricks: Dictionary[Vector2i, String] = {}
+## Hits left for two-hit bricks that are already cracked.
+var cracked: Dictionary[Vector2i, bool] = {}
+var capsules: Array[Capsule] = []
+var shots: Array[Vector2] = []
+## Seconds left for each active timed effect.
+var effects: Dictionary[String, float] = {}
+var has_floor := false
+## Destructible bricks at the start and now.
 var total_bricks := 0
+var left := 0
 var score := 0
 var lives := 0
 var finished := false
 var god_mode := false
-## Filled by step(): dictionaries with "type", "pos" and, for bricks, "cell" and "key".
+## Filled by step(): dictionaries with "type", "pos" and sometimes "cell", "key" or "id".
 var events: Array[Dictionary] = []
+## Movement the slippery paddle still has to make.
+var pending_slide := 0.0
 
 var _rng := RandomNumberGenerator.new()
+var _laser_wait := 0.0
+var _quiet := 0.0
+var _help_count := 0
 
 
-func start(p_level: Level, p_tuning: Tuning, p_difficulty: int, rng_seed: int = 1) -> void:
+func start(p_level: Level, p_tuning: Tuning, p_difficulty: int, rng_seed: int = 1, p_score: int = 0) -> void:
 	level = p_level
 	tuning = p_tuning
 	difficulty = p_difficulty
 	_rng.seed = rng_seed
 	bricks.clear()
+	cracked.clear()
+	left = 0
 	for y in level.rows.size():
 		for x in level.rows[y].length():
-			if level.rows[y][x] != ".":
-				bricks[Vector2i(x, y)] = level.rows[y][x]
-	total_bricks = bricks.size()
-	score = 0
+			var key := level.rows[y][x]
+			if key != ".":
+				bricks[Vector2i(x, y)] = key
+				left += int(_type(key) != "solid")
+	total_bricks = left
+	score = p_score
 	lives = tuning.lives(difficulty)
 	finished = false
 	paddle_x = 320.0
+	capsules.clear()
+	shots.clear()
+	effects.clear()
+	has_floor = false
+	pending_slide = 0.0
+	_laser_wait = 0.0
+	_quiet = 0.0
+	_help_count = 0
 	events.clear()
 	_serve()
 
 
+func _type(key: String) -> String:
+	return level.types.get(key, "normal")
+
+
 func paddle_width() -> float:
-	return tuning.paddle_width(difficulty)
+	var factor := 1.0
+	if effects.has("wide"):
+		factor = tuning.wide_factor
+	elif effects.has("narrow"):
+		factor = tuning.narrow_factor
+	return tuning.paddle_width(difficulty) * clampf(factor, tuning.min_width_factor, tuning.max_width_factor)
 
 
 func ball_speed() -> float:
-	return tuning.ball_speed(difficulty)
+	var factor := 1.0
+	if effects.has("slow"):
+		factor = tuning.slow_factor
+	elif effects.has("fast"):
+		factor = tuning.fast_factor
+	return tuning.ball_speed(difficulty) * clampf(factor, tuning.min_speed_factor, tuning.max_speed_factor)
+
+
+func ball_radius() -> float:
+	if effects.has("big"):
+		return minf(tuning.ball_radius * tuning.big_ball_factor, 12.0)
+	if effects.has("small"):
+		return maxf(tuning.ball_radius * tuning.small_ball_factor, 2.5)
+	return tuning.ball_radius
 
 
 func progress() -> float:
-	return 1.0 - float(bricks.size()) / maxf(total_bricks, 1.0)
+	return 1.0 - float(left) / maxf(total_bricks, 1.0)
 
 
 func has_stuck_ball() -> bool:
@@ -83,9 +140,20 @@ static func cell_rect(cell: Vector2i) -> Rect2:
 	return Rect2(GRID + Vector2(cell) * CELL, CELL)
 
 
-## Click or Space.
+func destructible_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell in bricks:
+		if _type(bricks[cell]) != "solid":
+			cells.append(cell)
+	return cells
+
+
+## Click or Space: releases a held ball, otherwise fires the laser.
 func primary() -> void:
 	if finished:
+		return
+	if not has_stuck_ball():
+		fire()
 		return
 	for b in balls:
 		if b.stuck:
@@ -95,13 +163,30 @@ func primary() -> void:
 			_emit(Ev.LAUNCH, b.pos)
 
 
-## Advances by dt seconds while the paddle moves by paddle_delta pixels.
+## Fires if the laser is active and ready. Safe to call every frame while the button is held.
+func fire() -> void:
+	if finished or not effects.has("laser") or _laser_wait > 0.0:
+		return
+	_laser_wait = tuning.laser_interval
+	var reach := paddle_width() * 0.5 - 7.0
+	shots.append(Vector2(paddle_x - reach, PADDLE_Y - 4))
+	shots.append(Vector2(paddle_x + reach, PADDLE_Y - 4))
+	_emit(Ev.LASER, Vector2(paddle_x, PADDLE_Y))
+
+
+## Advances by dt seconds while the player moves the paddle by paddle_delta pixels.
 func step(dt: float, paddle_delta: float) -> void:
 	if finished:
 		return
-	var from := paddle_x
+	if balls.any(func(b: Ball) -> bool: return not b.stuck):
+		_tick_effects(dt)
+		_help_out(dt)
+	_laser_wait = maxf(_laser_wait - dt, 0.0)
 	var half := paddle_width() * 0.5
-	var to := clampf(paddle_x + paddle_delta, LEFT + half, RIGHT - half)
+	var from := clampf(paddle_x, LEFT + half, RIGHT - half)
+	var to := clampf(from + _controlled(paddle_delta, dt), LEFT + half, RIGHT - half)
+	if to == LEFT + half or to == RIGHT - half:
+		pending_slide = 0.0
 	var steps := maxi(1, ceili(ball_speed() * dt / MAX_SUBSTEP))
 	for i in steps:
 		paddle_x = lerpf(from, to, float(i + 1) / steps)
@@ -110,7 +195,7 @@ func step(dt: float, paddle_delta: float) -> void:
 				_hold(b)
 			else:
 				_move_ball(b, dt / steps)
-		if bricks.is_empty():
+		if left <= 0:
 			win()
 		if finished:
 			break
@@ -118,24 +203,137 @@ func step(dt: float, paddle_delta: float) -> void:
 		if finished:
 			break
 	paddle_x = to
+	if not finished:
+		_move_shots(dt)
+		_move_capsules(dt)
+		if left <= 0:
+			win()
+
+
+## Reversed controls flip the relative movement, so the paddle never jumps.
+func _controlled(delta: float, dt: float) -> float:
+	if effects.has("reversed"):
+		return -delta
+	if effects.has("slippery"):
+		pending_slide += delta
+		var move := pending_slide * (1.0 - exp(-dt / tuning.slippery_inertia))
+		pending_slide -= move
+		return move
+	return delta
 
 
 func win() -> void:
 	if not finished:
 		bricks.clear()
+		left = 0
 		finished = true
+		capsules.clear()
+		shots.clear()
+		effects.clear()
 		_emit(Ev.WON, Vector2(320, 180))
 
 
-func break_brick(cell: Vector2i) -> void:
+func apply(id: String) -> void:
+	events.append({"type": Ev.CAUGHT, "pos": Vector2(paddle_x, PADDLE_Y), "id": id})
+	match id:
+		"multi":
+			_split_balls()
+			return
+		"floor":
+			has_floor = true
+			return
+		"points":
+			score += tuning.bonus_points
+			return
+		"life":
+			lives = mini(lives + 1, 9)
+			return
+	var opposite: String = PowerUps.OPPOSITE.get(id, "")
+	if effects.has(opposite):
+		effects.erase(opposite)
+	else:
+		effects.erase(PowerUps.REPLACES.get(id, ""))
+		effects[id] = tuning.reversed_time if id == "reversed" else tuning.effect_time
+	pending_slide = 0.0
+	for b in balls:
+		_keep_inside(b)
+
+
+func drop(id: String, pos: Vector2) -> void:
+	var c := Capsule.new()
+	c.id = id
+	c.pos = Vector2(clampf(pos.x, LEFT + CAPSULE.x * 0.5, RIGHT - CAPSULE.x * 0.5), pos.y)
+	capsules.append(c)
+
+
+## Damages a brick. A strong hit breaks two-hit bricks at once.
+func hit_brick(cell: Vector2i, strong: bool = false) -> void:
+	var type := _type(bricks[cell])
+	var pos := cell_rect(cell).get_center()
+	if type == "solid":
+		_emit(Ev.SOLID, pos)
+		return
+	_quiet = 0.0
+	if type == "tough" and not strong and not cracked.has(cell):
+		cracked[cell] = true
+		events.append({"type": Ev.CRACK, "pos": pos, "cell": cell})
+		return
+	var queue: Array[Vector2i] = [cell]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		if not bricks.has(c) or _type(bricks[c]) == "solid":
+			continue
+		var explosive := _type(bricks[c]) == "explosive"
+		_break(c)
+		if explosive:
+			_emit(Ev.EXPLODE, cell_rect(c).get_center())
+			for y in range(-1, 2):
+				for x in range(-1, 2):
+					queue.append(c + Vector2i(x, y))
+
+
+func _break(cell: Vector2i) -> void:
 	var key := bricks[cell]
+	var pos := cell_rect(cell).get_center()
 	bricks.erase(cell)
-	score += tuning.brick_points
-	events.append({"type": Ev.BRICK, "pos": cell_rect(cell).get_center(), "cell": cell, "key": key})
+	cracked.erase(cell)
+	left -= 1
+	score += roundi(tuning.brick_points * (tuning.fewer_points_factor if effects.has("fewer") else 1.0))
+	events.append({"type": Ev.BRICK, "pos": pos, "cell": cell, "key": key})
+	if capsules.size() < tuning.max_falling and _rng.randf() < tuning.drop_chance:
+		drop(PowerUps.pick(_rng, _rng.randf() < tuning.bad_share(difficulty)), pos)
 
 
 func _emit(type: Ev, pos: Vector2) -> void:
 	events.append({"type": type, "pos": pos})
+
+
+func _tick_effects(dt: float) -> void:
+	for id: String in effects.keys():
+		var before := effects[id]
+		effects[id] = before - dt
+		if id == "reversed" and before > tuning.reversed_warning and effects[id] <= tuning.reversed_warning:
+			_emit(Ev.WARNING, Vector2(paddle_x, PADDLE_Y))
+		if effects[id] <= 0.0:
+			effects.erase(id)
+			if id == "slippery":
+				pending_slide = 0.0
+
+
+## With few bricks left and no hit for a while: first a laser capsule, then a brick breaks.
+func _help_out(dt: float) -> void:
+	_quiet += dt
+	if left > tuning.help_when_left or left == 0 or _quiet < tuning.help_after:
+		return
+	_quiet = 0.0
+	_help_count += 1
+	var cells := destructible_cells()
+	var cell := cells[_rng.randi_range(0, cells.size() - 1)]
+	_emit(Ev.HELP, cell_rect(cell).get_center())
+	if _help_count % 2 == 1:
+		drop("laser", Vector2(paddle_x, 200))
+	else:
+		hit_brick(cell, true)
 
 
 func _serve() -> void:
@@ -146,22 +344,60 @@ func _serve() -> void:
 
 
 func _hold(b: Ball) -> void:
-	b.pos = Vector2(paddle_x + b.stick_offset, PADDLE_Y - tuning.ball_radius)
+	var reach := paddle_width() * 0.5
+	b.stick_offset = clampf(b.stick_offset, -reach, reach)
+	b.pos = Vector2(paddle_x + b.stick_offset, PADDLE_Y - ball_radius())
+	_keep_inside(b)
+
+
+## A ball that has just grown must not stick into a wall.
+func _keep_inside(b: Ball) -> void:
+	var r := ball_radius()
+	b.pos.x = clampf(b.pos.x, LEFT + r, RIGHT - r)
+	b.pos.y = maxf(b.pos.y, TOP + r)
+
+
+func _split_balls() -> void:
+	for b in balls.duplicate():
+		if b.stuck or balls.size() >= 9:
+			continue
+		var angle := rad_to_deg(atan2(b.dir.x, absf(b.dir.y)))
+		for turn: float in [-20.0, 20.0]:
+			var extra := Ball.new()
+			extra.stuck = false
+			extra.pos = b.pos
+			var a := deg_to_rad(clampf(angle + turn, -tuning.max_bounce_angle, tuning.max_bounce_angle))
+			extra.dir = Vector2(sin(a), cos(a) * (1.0 if b.dir.y > 0.0 else -1.0))
+			balls.append(extra)
 
 
 func _remove_lost_balls() -> void:
+	var r := ball_radius()
 	for i in range(balls.size() - 1, -1, -1):
 		var b := balls[i]
-		if b.pos.y - tuning.ball_radius <= BOTTOM:
+		if b.stuck:
+			continue
+		if has_floor and b.dir.y > 0.0 and b.pos.y + r >= FLOOR_Y:
+			has_floor = false
+			b.pos.y = FLOOR_Y - r
+			b.dir.y = -b.dir.y
+			_emit(Ev.FLOOR, b.pos)
+			continue
+		if b.pos.y - r <= BOTTOM:
 			continue
 		if god_mode:
-			b.pos.y = PADDLE_Y - tuning.ball_radius
+			b.pos.y = PADDLE_Y - r
 			b.dir.y = -absf(b.dir.y)
 			continue
 		balls.remove_at(i)
 	if not balls.is_empty():
 		return
 	lives -= 1
+	for id in PowerUps.BAD:
+		effects.erase(id)
+	pending_slide = 0.0
+	capsules.clear()
+	shots.clear()
 	_emit(Ev.BALL_LOST, Vector2(paddle_x, BOTTOM))
 	if lives <= 0:
 		finished = true
@@ -170,21 +406,46 @@ func _remove_lost_balls() -> void:
 		_serve()
 
 
+func _move_shots(dt: float) -> void:
+	var steps := maxi(1, ceili(tuning.laser_speed * dt / 6.0))
+	for i in range(shots.size() - 1, -1, -1):
+		for s in steps:
+			shots[i].y -= tuning.laser_speed * dt / steps
+			var cell := Vector2i(((shots[i] - GRID) / CELL).floor())
+			var hit := bricks.has(cell)
+			if hit:
+				hit_brick(cell)
+			if hit or shots[i].y < TOP:
+				shots.remove_at(i)
+				break
+
+
+func _move_capsules(dt: float) -> void:
+	var paddle := Rect2(paddle_x - paddle_width() * 0.5, PADDLE_Y, paddle_width(), PADDLE_H)
+	for c in capsules.duplicate():
+		c.pos.y += tuning.capsule_speed * dt
+		if paddle.intersects(Rect2(c.pos - CAPSULE * 0.5, CAPSULE)):
+			capsules.erase(c)
+			apply(c.id)
+		elif c.pos.y > BOTTOM + CAPSULE.y:
+			capsules.erase(c)
+
+
 func _paddle_direction(x: float) -> Vector2:
-	var reach := paddle_width() * 0.5 + tuning.ball_radius
+	var reach := paddle_width() * 0.5 + ball_radius()
 	var offset := clampf((x - paddle_x) / reach, -1.0, 1.0)
 	return Vector2.UP.rotated(deg_to_rad(offset * tuning.max_bounce_angle))
 
 
 func _move_ball(b: Ball, dt: float) -> void:
-	var r := tuning.ball_radius
+	var r := ball_radius()
 	b.idle += dt
 	if b.idle > tuning.loop_nudge_after:
 		_nudge(b)
-	var left := ball_speed() * dt
-	# A few bounces can happen in one sub-step, for example in a corner.
-	for _bounce in 8:
-		var hit := Vector3(left, 0, 0)
+	var distance := ball_speed() * dt
+	# A few contacts can happen in one sub-step, for example in a corner.
+	for _contact in 12:
+		var hit := Vector3(distance, 0, 0)
 		var kind := -1
 		var hit_cell := Vector2i.ZERO
 
@@ -226,20 +487,31 @@ func _move_ball(b: Ball, dt: float) -> void:
 					hit_cell = cell
 
 		b.pos += b.dir * hit.x
-		left -= hit.x
+		distance -= hit.x
 		if kind == -1:
 			return
 		if kind == Ev.PADDLE:
-			b.dir = _paddle_direction(b.pos.x)
 			b.idle = 0.0
 			_emit(Ev.PADDLE, b.pos)
-		else:
-			b.dir = _reflect(b.dir, Vector2(hit.y, hit.z))
-			if kind == Ev.BRICK:
-				b.idle = 0.0
-				break_brick(hit_cell)
-			else:
-				_emit(Ev.WALL, b.pos)
+			if effects.has("sticky"):
+				b.stuck = true
+				b.stick_offset = b.pos.x - paddle_x
+				_hold(b)
+				return
+			b.dir = _paddle_direction(b.pos.x)
+			continue
+		var normal := Vector2(hit.y, hit.z)
+		if kind == Ev.WALL:
+			b.dir = _reflect(b.dir, normal)
+			_emit(Ev.WALL, b.pos)
+			continue
+		var solid := _type(bricks[hit_cell]) == "solid"
+		var pierce := effects.has("pierce")
+		if solid or not pierce:
+			b.dir = _reflect(b.dir, normal)
+		if not solid:
+			b.idle = 0.0
+		hit_brick(hit_cell, pierce)
 
 
 ## Flips the components that point into the surface, the dominant axis first.

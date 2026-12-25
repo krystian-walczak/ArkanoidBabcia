@@ -1,4 +1,5 @@
 // One character per brick, "." is empty. 26 cells per row, up to 14 rows.
+// A colour can be followed by a brick type: tough (two hits), solid or explosive.
 title: Kwiatki
 r = #e8384f
 y = #ffd23f

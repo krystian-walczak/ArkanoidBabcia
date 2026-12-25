@@ -20,8 +20,9 @@ func _run() -> void:
 	var main: Node = load("res://game/main.tscn").instantiate()
 	root.mode = Window.MODE_WINDOWED
 	root.borderless = true
-	root.add_child(main)
 	main.pause_on_focus_loss = false
+	main.save.path = "user://test_%d.json" % OS.get_process_id()
+	root.add_child(main)
 	for size in _sizes:
 		root.position = Vector2i.ZERO
 		root.size = size
@@ -30,30 +31,44 @@ func _run() -> void:
 		print(tag, " actual ", root.size)
 		main.gm.visible = false
 		main.gm.set_bot(false)
-		main._set_state(0)
-		await _shot(tag + "_1menu")
 		main._on_chosen("menu")
+		await _shot(tag + "_1menu")
+		main._on_chosen("difficulty")
+		await _shot(tag + "_2difficulty")
+		main._on_chosen("easy")
 		main._on_chosen("play")
-		await _shot(tag + "_2serve")
 		main.gm.set_bot(true)
-		await _wait(3.0)
-		await _shot(tag + "_3play")
-		for i in 6:
-			main._on_gm_command("clear")
 		await _wait(2.0)
-		await _shot(tag + "_4late")
-		main._set_state(2)
-		await _shot(tag + "_5pause")
-		main._set_state(3)
-		await _shot(tag + "_6lost")
-		main._set_state(1)
+		main.gm.game_speed = 0.0
+		for id: String in ["big", "laser", "pierce", "sticky", "wide", "floor", "multi"]:
+			main._on_gm_command("power:" + id)
+		main.sim.fire()
+		var x := 60.0
+		for id in PowerUps.all():
+			main.sim.drop(id, Vector2(x, 235 if PowerUps.GOOD.has(id) else 260))
+			x += 34.0
+		await _shot(tag + "_3powerups")
+		main.sim.capsules.clear()
+		for id: String in ["reversed", "fast", "small", "small", "fewer"]:
+			main._on_gm_command("power:" + id)
+		await _shot(tag + "_4reversed")
+		main._on_gm_command("test")
+		for cell: Vector2i in main.sim.destructible_cells():
+			if cell.y == 3 and cell.x % 2 == 0:
+				main.sim.hit_brick(cell)
+		main._on_gm_command("power:slippery")
+		await _shot(tag + "_5bricks")
 		main.gm.visible = true
-		await _shot(tag + "_7gm")
+		await _shot(tag + "_6gm")
 		main.gm.visible = false
+		main._on_gm_command("next")
+		await _shot(tag + "_7level2")
+		main.gm.game_speed = 1.0
 		main._on_gm_command("win")
-		await _wait(2.5)
-		print("state after win: ", main.state)
+		await _wait(2.2)
 		await _shot(tag + "_8reward")
+	DirAccess.remove_absolute(main.save.path)
+	DirAccess.remove_absolute(main.save.path + ".bak")
 	quit()
 
 

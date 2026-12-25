@@ -18,6 +18,38 @@ extends Resource
 @export_range(30, 200, 2) var hard_paddle_width: float = 60.0
 @export_range(1, 9, 1) var hard_lives: int = 3
 
+@export_group("Power-ups")
+@export_range(0, 1, 0.01) var drop_chance: float = 0.16
+@export_range(1, 8, 1) var max_falling: int = 3
+@export_range(0, 1, 0.05) var easy_bad_share: float = 0.15
+@export_range(0, 1, 0.05) var normal_bad_share: float = 0.3
+@export_range(0, 1, 0.05) var hard_bad_share: float = 0.4
+@export_range(20, 200, 5) var capsule_speed: float = 65.0
+@export_range(3, 60, 1) var effect_time: float = 15.0
+@export_range(3, 20, 0.5) var reversed_time: float = 7.0
+@export_range(0.5, 4, 0.1) var reversed_warning: float = 1.5
+@export_range(1, 2.5, 0.05) var wide_factor: float = 1.5
+@export_range(0.3, 1, 0.05) var narrow_factor: float = 0.7
+@export_range(0.4, 1, 0.05) var slow_factor: float = 0.75
+@export_range(1, 2, 0.05) var fast_factor: float = 1.25
+@export_range(1, 3, 0.1) var big_ball_factor: float = 1.7
+@export_range(0.3, 1, 0.05) var small_ball_factor: float = 0.7
+@export_range(0.02, 0.6, 0.01) var slippery_inertia: float = 0.14
+@export_range(0.1, 1.5, 0.05) var laser_interval: float = 0.35
+@export_range(100, 800, 10) var laser_speed: float = 380.0
+@export_range(0, 1000, 10) var bonus_points: int = 200
+@export_range(0, 1, 0.05) var fewer_points_factor: float = 0.5
+
+@export_group("Limits")
+@export_range(0.3, 1, 0.05) var min_speed_factor: float = 0.7
+@export_range(1, 2.5, 0.05) var max_speed_factor: float = 1.4
+@export_range(0.3, 1, 0.05) var min_width_factor: float = 0.6
+@export_range(1, 2.5, 0.05) var max_width_factor: float = 1.6
+
+@export_group("Help with the last bricks")
+@export_range(0, 30, 1) var help_when_left: int = 6
+@export_range(3, 60, 1) var help_after: float = 12.0
+
 @export_group("Ball")
 @export_range(2, 10, 0.5) var ball_radius: float = 5.0
 @export_range(30, 70, 1) var max_bounce_angle: float = 60.0
@@ -97,6 +129,10 @@ func paddle_width(difficulty: int) -> float:
 
 func lives(difficulty: int) -> int:
 	return [easy_lives, normal_lives, hard_lives][difficulty]
+
+
+func bad_share(difficulty: int) -> float:
+	return [easy_bad_share, normal_bad_share, hard_bad_share][difficulty]
 
 
 ## How clear the photo is (0-1) for a share of destroyed bricks (0-1).
