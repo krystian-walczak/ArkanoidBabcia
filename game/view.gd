@@ -16,6 +16,9 @@ var _heart := Art.heart()
 var _particles: Array[Dictionary] = []
 var _flashes: Array[Dictionary] = []
 var _shake := 0.0
+## Debug overlay: the last paddle contacts with their angles.
+var show_bounces := false
+var _bounces: Array[Dictionary] = []
 ## Recent ball positions, oldest first, for the trail.
 var _trails: Dictionary[GameSim.Ball, PackedVector2Array] = {}
 
@@ -29,6 +32,7 @@ func show_sim(p_sim: GameSim) -> void:
 		_brick_art[key + "cracked"] = Art.brick(sim.level.colors[key], type, true)
 	_particles.clear()
 	_flashes.clear()
+	_bounces.clear()
 	_trails.clear()
 	_shake = 0.0
 
@@ -42,6 +46,29 @@ func brick_broken(cell: Vector2i, key: String) -> void:
 			"pos": center + Vector2(randf_range(-9, 9), randf_range(-3, 3)),
 			"vel": Vector2(randf_range(-70, 70), randf_range(-80, 20)),
 			"color": sim.level.colors[key], "time": randf_range(0.25, 0.45)})
+
+
+func paddle_hit(event: Dictionary) -> void:
+	_bounces.append(event)
+	if _bounces.size() > 3:
+		_bounces.remove_at(0)
+
+
+## Contact point, incoming path (blue) and outgoing path (green). The newest is the brightest.
+func _draw_bounces() -> void:
+	var font := ThemeDB.fallback_font
+	for i in _bounces.size():
+		var e := _bounces[i]
+		var at: Vector2 = e.pos
+		var strength := float(i + 1) / _bounces.size()
+		draw_line(at - e["in"] * 70.0, at, Color(0.4, 0.75, 1.0, strength), 1.0)
+		draw_line(at, at + e.out * 70.0, Color(0.4, 1.0, 0.5, strength), 1.0)
+		draw_rect(Rect2(at.round() - Vector2(2, 2), Vector2(4, 4)), Color(1.0, 0.3, 0.3, strength))
+	if not _bounces.is_empty():
+		var e: Dictionary = _bounces[-1]
+		var text := "in %.1f deg   out %.1f deg   hit at %d%%" % [rad_to_deg(atan2(e["in"].x, e["in"].y)), rad_to_deg(atan2(e.out.x, -e.out.y)), roundi(e.at * 100.0)]
+		draw_string_outline(font, Vector2(16, 325), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 4, Art.OUTLINE)
+		draw_string(font, Vector2(16, 325), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
 
 
 ## Sparkles where a capsule was caught.
@@ -128,6 +155,8 @@ func _draw() -> void:
 		draw_texture(ball, (b.pos - ball.get_size() * 0.5).round())
 	for c in sim.capsules:
 		draw_texture(_art("capsule" + c.id, Art.capsule.bind(c.id)), (c.pos - GameSim.CAPSULE * 0.5).round())
+	if show_bounces:
+		_draw_bounces()
 
 
 func _art(key: String, make: Callable) -> ImageTexture:

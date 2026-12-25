@@ -343,6 +343,8 @@ func _input(event: InputEvent) -> void:
 					gm.set_bot(not gm.bot)
 				KEY_F5:
 					_on_gm_command("restart")
+				KEY_F6:
+					_on_gm_command("bounces")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -438,6 +440,7 @@ func _handle_events() -> void:
 				sfx.play("wall", true)
 			GameSim.Ev.PADDLE:
 				sfx.play("paddle", true)
+				view.paddle_hit(e)
 			GameSim.Ev.LAUNCH:
 				sfx.play("launch")
 			GameSim.Ev.BRICK:
@@ -670,6 +673,8 @@ func _on_gm_command(id: String) -> void:
 			level_index = maxi(level_index + (1 if id == "next" else -1), 0)
 			start_level()
 			_set_state(State.PLAYING)
+		"bounces":
+			view.show_bounces = not view.show_bounces
 		"endless":
 			testing = false
 			level_index = maxi(level_index + 1, _levels.size())

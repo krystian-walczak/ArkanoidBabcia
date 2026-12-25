@@ -69,6 +69,10 @@ extends Resource
 @export_group("Ball")
 @export_range(2, 10, 0.5) var ball_radius: float = 5.0
 @export_range(30, 70, 1) var max_bounce_angle: float = 60.0
+## How much of the ball's radius may hang over the paddle's edge and still be saved.
+@export_range(0, 1, 0.05) var paddle_edge_grace: float = 0.8
+## A ball whose centre is less than this below the paddle's top is still saved from the side.
+@export_range(0, 10, 0.5) var paddle_save_depth: float = 5.0
 @export_range(2, 20, 0.5) var loop_nudge_after: float = 7.0
 @export_range(1, 20, 1) var loop_nudge_angle: float = 8.0
 

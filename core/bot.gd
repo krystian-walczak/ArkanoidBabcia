@@ -38,7 +38,7 @@ func _choose_aim(sim: GameSim, landing: float) -> float:
 	var cell: Vector2i = cells.pick_random()
 	var target := GameSim.cell_rect(cell).get_center()
 	var angle := rad_to_deg(atan2(target.x - landing, GameSim.PADDLE_Y - target.y))
-	var reach := sim.paddle_width() * 0.5 + sim.ball_radius()
+	var reach := sim.paddle_reach()
 	return clampf(angle / sim.tuning.max_bounce_angle, -0.8, 0.8) * reach
 
 

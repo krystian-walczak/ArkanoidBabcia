@@ -26,8 +26,10 @@ class Ball:
 	var pos := Vector2.ZERO
 	var dir := Vector2.UP
 	var stuck := true
-	var stick_offset := 0.0
+	## Where it sits on the paddle, from -1 to 1 of paddle_reach(). It decides the release angle.
+	var stick_at := 0.0
 	var idle := 0.0
+	var nudges := 0
 
 
 class Capsule:
@@ -131,6 +133,12 @@ func ball_radius() -> float:
 	return tuning.ball_radius
 
 
+## Furthest distance from the paddle's centre at which a ball is saved. The same value scales the
+## bounce angle, so the very edge gives exactly the steepest angle.
+func paddle_reach() -> float:
+	return paddle_width() * 0.5 + ball_radius() * tuning.paddle_edge_grace
+
+
 func progress() -> float:
 	return 1.0 - float(left) / maxf(total_bricks, 1.0)
 
@@ -161,7 +169,7 @@ func primary() -> void:
 	for b in balls:
 		if b.stuck:
 			b.stuck = false
-			b.dir = _paddle_direction(b.pos.x)
+			b.dir = _paddle_direction(b.stick_at)
 			b.idle = 0.0
 			_emit(Ev.LAUNCH, b.pos)
 
@@ -192,12 +200,13 @@ func step(dt: float, paddle_delta: float) -> void:
 		pending_slide = 0.0
 	var steps := maxi(1, ceili(ball_speed() * dt / MAX_SUBSTEP))
 	for i in steps:
+		var paddle_from := lerpf(from, to, float(i) / steps)
 		paddle_x = lerpf(from, to, float(i + 1) / steps)
 		for b in balls:
 			if b.stuck:
 				_hold(b)
 			else:
-				_move_ball(b, dt / steps)
+				_move_ball(b, dt / steps, paddle_from)
 		if left <= 0:
 			win()
 		if finished:
@@ -341,15 +350,13 @@ func _help_out(dt: float) -> void:
 
 func _serve() -> void:
 	var b := Ball.new()
-	b.stick_offset = 6.0
+	b.stick_at = 6.0 / paddle_reach()
 	balls = [b]
 	_hold(b)
 
 
 func _hold(b: Ball) -> void:
-	var reach := paddle_width() * 0.5
-	b.stick_offset = clampf(b.stick_offset, -reach, reach)
-	b.pos = Vector2(paddle_x + b.stick_offset, PADDLE_Y - ball_radius())
+	b.pos = Vector2(paddle_x + b.stick_at * paddle_reach(), PADDLE_Y - ball_radius())
 	_keep_inside(b)
 
 
@@ -434,18 +441,42 @@ func _move_capsules(dt: float) -> void:
 			capsules.erase(c)
 
 
-func _paddle_direction(x: float) -> Vector2:
-	var reach := paddle_width() * 0.5 + ball_radius()
-	var offset := clampf((x - paddle_x) / reach, -1.0, 1.0)
-	return Vector2.UP.rotated(deg_to_rad(offset * tuning.max_bounce_angle))
+## The only place that decides a paddle angle. at: -1 left edge, 0 centre, 1 right edge.
+func _paddle_direction(at: float) -> Vector2:
+	return Vector2.UP.rotated(deg_to_rad(clampf(at, -1.0, 1.0) * tuning.max_bounce_angle))
 
 
-func _move_ball(b: Ball, dt: float) -> void:
+## One rule for the top, corners and sides: a falling ball is saved at the first moment when it is
+## within reach of the paddle and its centre is not deeper than paddle_save_depth.
+## The paddle moves from paddle_from (at distance 0) with paddle_slope pixels per pixel of ball path.
+## Returns the distance to that moment, or INF.
+func _paddle_contact(b: Ball, distance: float, paddle_from: float, paddle_slope: float) -> float:
+	if b.dir.y <= 0.0:
+		return INF
+	var begin := maxf((PADDLE_Y - ball_radius() - b.pos.y) / b.dir.y, 0.0)
+	var end := minf((PADDLE_Y + tuning.paddle_save_depth - b.pos.y) / b.dir.y, distance)
+	var gap := b.pos.x - paddle_from
+	var closing := b.dir.x - paddle_slope
+	var reach := paddle_reach()
+	if is_zero_approx(closing):
+		if absf(gap) > reach:
+			return INF
+	else:
+		var first := (-reach - gap) / closing
+		var second := (reach - gap) / closing
+		begin = maxf(begin, minf(first, second))
+		end = minf(end, maxf(first, second))
+	return begin if begin <= end else INF
+
+
+func _move_ball(b: Ball, dt: float, paddle_from: float) -> void:
 	var r := ball_radius()
 	b.idle += dt
 	if b.idle > tuning.loop_nudge_after:
 		_nudge(b)
-	var distance := ball_speed() * dt
+	var full := ball_speed() * dt
+	var distance := full
+	var paddle_slope := (paddle_x - paddle_from) / maxf(full, 0.0001)
 	# A few contacts can happen in one sub-step, for example in a corner.
 	for _contact in 12:
 		var hit := Vector3(distance, 0, 0)
@@ -467,13 +498,11 @@ func _move_ball(b: Ball, dt: float) -> void:
 			if t < hit.x:
 				hit = Vector3(t, 0, 1)
 				kind = Ev.WALL
-		elif b.dir.y > 0.0 and b.pos.y < PADDLE_Y + PADDLE_H:
-			# A ball already level with the paddle can still be saved from the side.
-			var t := maxf((PADDLE_Y - r - b.pos.y) / b.dir.y, 0.0)
-			var x := b.pos.x + b.dir.x * t
-			if t < hit.x and absf(x - paddle_x) <= paddle_width() * 0.5 + r * 0.8:
-				hit = Vector3(t, 0, -1)
-				kind = Ev.PADDLE
+		var paddle_now := paddle_from + paddle_slope * (full - distance)
+		var saved_at := _paddle_contact(b, distance, paddle_now, paddle_slope)
+		if saved_at <= hit.x:
+			hit = Vector3(saved_at, 0, -1)
+			kind = Ev.PADDLE
 
 		var end := b.pos + b.dir * hit.x
 		var lo := ((b.pos.min(end) - Vector2(r, r) - GRID) / CELL).floor()
@@ -494,14 +523,18 @@ func _move_ball(b: Ball, dt: float) -> void:
 		if kind == -1:
 			return
 		if kind == Ev.PADDLE:
+			var touched := b.pos
+			var incoming := b.dir
 			b.idle = 0.0
-			_emit(Ev.PADDLE, b.pos)
+			b.stick_at = clampf((b.pos.x - paddle_now - paddle_slope * hit.x) / paddle_reach(), -1.0, 1.0)
+			b.dir = _paddle_direction(b.stick_at)
+			# A late save from the side lifts the ball onto the paddle, never through it.
+			b.pos.y = minf(b.pos.y, PADDLE_Y - r)
+			events.append({"type": Ev.PADDLE, "pos": touched, "in": incoming, "out": b.dir, "at": b.stick_at})
 			if effects.has("sticky"):
 				b.stuck = true
-				b.stick_offset = b.pos.x - paddle_x
 				_hold(b)
 				return
-			b.dir = _paddle_direction(b.pos.x)
 			continue
 		var normal := Vector2(hit.y, hit.z)
 		if kind == Ev.WALL:
@@ -535,12 +568,15 @@ static func _reflect(dir: Vector2, normal: Vector2) -> Vector2:
 	return result
 
 
-## Turns a ball that has hit nothing useful for a while, to break endless loops.
+## Turns a ball that has hit nothing useful for a while, to break endless loops. The turn follows a
+## fixed pattern, so the same situation always ends the same way.
 func _nudge(b: Ball) -> void:
 	b.idle = 0.0
 	var vertical := signf(b.dir.y) if b.dir.y != 0.0 else -1.0
 	var angle := rad_to_deg(atan2(b.dir.x, absf(b.dir.y)))
-	var turn := tuning.loop_nudge_angle * (1.0 if _rng.randf() < 0.5 else -1.0)
+	b.nudges += 1
+	var towards_middle := 1.0 if b.pos.x < (LEFT + RIGHT) * 0.5 else -1.0
+	var turn := tuning.loop_nudge_angle * towards_middle * (1.0 + 0.5 * (b.nudges % 3))
 	if absf(angle + turn) > minf(tuning.max_bounce_angle, MAX_ANGLE_LIMIT):
 		turn = -turn
 	var a := deg_to_rad(angle + turn)

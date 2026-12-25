@@ -4,6 +4,8 @@ Arkanoid-style brick breaker for Windows, a surprise gift for the user's grandma
 Clearing bricks reveals a family photo. Godot 4.8 standard build, typed GDScript.
 
 - `docs/SPEC.md`: the user's full brief. It is the authority; read the relevant section before each milestone.
+- `docs/SPEC_UPDATE1.md`: gameplay update 1 (materials, chain reactions, arena, voice). It changes the first brief
+  where they differ. Commit after each part, stop after part 3.
 - `docs/PLAN.md`: architecture decisions, tuning rules, milestone status. Keep it up to date.
 
 Priorities when they conflict: 1. snappy low-latency controls, 2. readable and forgiving
@@ -78,6 +80,13 @@ Tests that open the real scene must set `main.save.path` first, or they overwrit
 
 Tests that open the real scene also set `main.pictures_folder` and `main.wallpaper_arguments = ["--check"]`,
 so they never touch the real Pictures folder or wallpaper.
+
+## Paddle bounce
+
+- `GameSim._paddle_contact` is the only contact rule and `_paddle_direction` the only place that picks an angle.
+- The hit position at the exact moment of contact decides the angle. Paddle speed, frame rate and the incoming
+  angle never do. A ball within `paddle_reach()` is saved until its centre is `paddle_save_depth` below the top.
+- F6 shows the contact point and both angles. `tests/paddle_test.gd` audits it: run its parts in parallel.
 
 ## Conventions
 
