@@ -3,6 +3,8 @@ extends RefCounted
 ## Progress on disk. Written to a temporary file first, and the previous save is kept as a
 ## backup, so a power cut can never destroy the progress.
 
+const MAX_VOLUME := 5
+
 var path := "user://save.json"
 var difficulty := 0
 ## Index of the level to play next.
@@ -10,6 +12,10 @@ var level := 0
 ## How many levels have been completed, which is also the number of unlocked photos.
 var unlocked := 0
 var score := 0
+## Settings. Older saves without them get these defaults.
+var volume := MAX_VOLUME
+var vsync := true
+var fullscreen := true
 
 
 func load_game() -> bool:
@@ -22,7 +28,7 @@ func save_game() -> bool:
 	if file == null:
 		return false
 	file.store_string(JSON.stringify({"version": 1, "difficulty": difficulty, "level": level,
-		"unlocked": unlocked, "score": score}, "\t"))
+		"unlocked": unlocked, "score": score, "volume": volume, "vsync": vsync, "fullscreen": fullscreen}, "\t"))
 	file.close()
 	if file.get_error() != OK:
 		return false
@@ -52,6 +58,11 @@ func _parse(file: String) -> Variant:
 	return json.data
 
 
+## On unless the file clearly says off.
+func _flag(value: Variant) -> bool:
+	return value if value is bool else true
+
+
 func _read(file: String) -> bool:
 	var data: Variant = _parse(file)
 	if data == null:
@@ -60,4 +71,8 @@ func _read(file: String) -> bool:
 	level = maxi(int(data.level), 0)
 	unlocked = maxi(int(data.unlocked), 0)
 	score = maxi(int(data.score), 0)
+	var loud: Variant = data.get("volume")
+	volume = clampi(int(loud), 0, MAX_VOLUME) if loud is float or loud is int else MAX_VOLUME
+	vsync = _flag(data.get("vsync"))
+	fullscreen = _flag(data.get("fullscreen"))
 	return true

@@ -8,7 +8,8 @@ var _checks := 0
 func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
 			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs,
-			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e]:
+			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
+			_generated, _settings, _bot_generated_a, _bot_generated_b, _bot_generated_c]:
 		var only := OS.get_cmdline_user_args()
 		if not only.is_empty() and String(test.get_method()) not in only:
 			continue
@@ -90,6 +91,89 @@ func _bot_d() -> void:
 
 func _bot_e() -> void:
 	_bot_plays(4)
+
+
+func _generated() -> void:
+	var t := Tuning.new()
+	var before := PackedStringArray()
+	var titles := {}
+	var looks := {}
+	for index in range(Generator.FIRST, Generator.FIRST + 1200):
+		var level := Generator.make(index, t)
+		_check(level != null, "level %d could not be generated" % (index + 1))
+		if level == null:
+			continue
+		var problems := Generator.check(level, t)
+		_check(problems.is_empty(), "level %d: %s" % [index + 1, ", ".join(problems)])
+		var symmetric := true
+		var solid := 0
+		for row in level.rows:
+			symmetric = symmetric and row == row.reverse()
+			solid += row.count("#")
+		_check(symmetric and solid <= t.endless_max_solid, "level %d: symmetry or solid bricks" % (index + 1))
+		_check(level.rows != before, "level %d repeats the one before" % (index + 1))
+		before = level.rows
+		titles[level.title] = true
+		looks["".join(level.rows)] = true
+	_check(Generator.make(77, t).rows == Generator.make(77, t).rows, "the same number gives the same level")
+	_check(titles.size() == Generator.THEMES.size(), "every colour theme is used")
+	_check(looks.size() > 1100, "only %d different levels" % looks.size())
+	print("  1200 levels, %d different" % looks.size())
+
+
+func _settings() -> void:
+	var path := "user://settings_test.json"
+	var save := SaveGame.new()
+	save.path = path
+	save.volume = 2
+	save.vsync = false
+	save.fullscreen = false
+	_check(save.save_game(), "settings are written")
+	var again := SaveGame.new()
+	again.path = path
+	_check(again.load_game() and again.volume == 2 and not again.vsync and not again.fullscreen, "settings are read back")
+	FileAccess.open(path, FileAccess.WRITE).store_string('{"difficulty":1,"level":4,"unlocked":4,"score":90}')
+	again = SaveGame.new()
+	again.path = path
+	_check(again.load_game() and again.level == 4 and again.volume == 5 and again.vsync and again.fullscreen, "older saves still work")
+	FileAccess.open(path, FileAccess.WRITE).store_string('{"difficulty":1,"level":4,"unlocked":4,"score":90,"volume":"x","vsync":7,"fullscreen":[]}')
+	_check(again.load_game() and again.level == 4 and again.volume == 5 and again.vsync, "damaged settings do not lose the progress")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(path + ".bak")
+
+
+func _bot_generated_a() -> void:
+	_bot_plays_generated([30, 41, 52, 63, 74])
+
+
+func _bot_generated_b() -> void:
+	_bot_plays_generated([85, 96, 107, 118, 129])
+
+
+func _bot_generated_c() -> void:
+	_bot_plays_generated([140, 251, 362, 573, 999])
+
+
+func _bot_plays_generated(indexes: Array[int]) -> void:
+	seed(12)
+	for index in indexes:
+		var t := Tuning.new()
+		t.drop_chance = 0.0
+		t.help_when_left = 0
+		var sim := GameSim.new()
+		var level := Generator.make(index, t)
+		sim.start(level, t, 0, 5, 0, index)
+		sim.god_mode = true
+		var bot := Bot.new()
+		var time := 0.0
+		while not sim.finished and time < 1800.0:
+			if sim.has_stuck_ball():
+				sim.primary()
+			sim.step(1.0 / 60.0, bot.paddle_delta(sim, 1.0 / 60.0))
+			time += 1.0 / 60.0
+			sim.events.clear()
+		_check(sim.finished, "generated level %d was not completed, %d left" % [index + 1, sim.left])
+		print("  generated %d: %d s, estimated %d s" % [index + 1, time, Generator.expected_seconds(level)])
 
 
 ## Every fifth level: the bot must finish without power-ups or help with the last bricks,

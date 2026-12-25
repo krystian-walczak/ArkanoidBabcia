@@ -111,7 +111,7 @@ func _build() -> void:
 	box.add_child(_message)
 	_button_row(box, [["Win", "win"], ["Clear 10", "clear"], ["+1 life", "life"], ["Restart", "restart"]])
 
-	_button_row(box, [["< Level", "previous"], ["Level >", "next"], ["Brick test", "test"], ["Effect >", "effect"]])
+	_button_row(box, [["< Level", "previous"], ["Level >", "next"], ["Brick test", "test"], ["Effect >", "effect"], ["Endless >", "endless"]])
 	for ids: Array in [PowerUps.GOOD.keys(), PowerUps.BAD.keys()]:
 		var flow := HFlowContainer.new()
 		box.add_child(flow)

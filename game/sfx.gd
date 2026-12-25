@@ -6,6 +6,8 @@ const IDS: Array[String] = ["paddle", "wall", "brick", "launch", "lost", "fail",
 	"good", "bad", "warning", "laser", "tough", "solid", "explode", "life"]
 
 var tuning: Tuning
+## The player's own setting, from 0 to 1.
+var volume := 1.0
 var _players: Dictionary[String, AudioStreamPlayer] = {}
 
 
@@ -19,9 +21,9 @@ func _ready() -> void:
 
 
 func play(id: String, vary: bool = false) -> void:
-	if tuning.sound_volume <= 0.0:
+	if tuning.sound_volume * volume <= 0.0:
 		return
 	var player := _players[id]
-	player.volume_db = linear_to_db(tuning.sound_volume)
+	player.volume_db = linear_to_db(tuning.sound_volume * volume)
 	player.pitch_scale = 1.0 + (randf_range(-1, 1) * tuning.pitch_variation if vary else 0.0)
 	player.play()

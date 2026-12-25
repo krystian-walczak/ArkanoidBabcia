@@ -16,6 +16,8 @@ var _heart := Art.heart()
 var _particles: Array[Dictionary] = []
 var _flashes: Array[Dictionary] = []
 var _shake := 0.0
+## Recent ball positions, oldest first, for the trail.
+var _trails: Dictionary[GameSim.Ball, PackedVector2Array] = {}
 
 
 func show_sim(p_sim: GameSim) -> void:
@@ -27,6 +29,7 @@ func show_sim(p_sim: GameSim) -> void:
 		_brick_art[key + "cracked"] = Art.brick(sim.level.colors[key], type, true)
 	_particles.clear()
 	_flashes.clear()
+	_trails.clear()
 	_shake = 0.0
 
 
@@ -39,6 +42,14 @@ func brick_broken(cell: Vector2i, key: String) -> void:
 			"pos": center + Vector2(randf_range(-9, 9), randf_range(-3, 3)),
 			"vel": Vector2(randf_range(-70, 70), randf_range(-80, 20)),
 			"color": sim.level.colors[key], "time": randf_range(0.25, 0.45)})
+
+
+## Sparkles where a capsule was caught.
+func sparkle(good: bool) -> void:
+	for i in 10:
+		var x := sim.paddle_x + randf_range(-0.5, 0.5) * sim.paddle_width()
+		_particles.append({"pos": Vector2(x, GameSim.PADDLE_Y - 2), "vel": Vector2(randf_range(-30, 30), randf_range(-130, -50)),
+			"color": Color("8cf0a8") if good else Color("ff7a5a"), "time": randf_range(0.2, 0.4)})
 
 
 func explosion(pos: Vector2) -> void:
@@ -59,9 +70,28 @@ func animate(dt: float) -> void:
 	for p in _particles:
 		p.vel.y += 320.0 * dt
 		p.pos += p.vel * dt
+	_update_trails(dt)
 	var strength := sim.tuning.shake_pixels if sim and _shake > 0.0 else 0.0
 	position = Vector2(randf_range(-strength, strength), randf_range(-strength, strength)).round()
 	queue_redraw()
+
+
+## Dots keep the same distance at every ball speed and refresh rate.
+func _update_trails(dt: float) -> void:
+	if sim == null or dt <= 0.0:
+		return
+	for ball: GameSim.Ball in _trails.keys():
+		if ball not in sim.balls:
+			_trails.erase(ball)
+	for ball in sim.balls:
+		var trail: PackedVector2Array = _trails.get(ball, PackedVector2Array())
+		if ball.stuck:
+			trail.clear()
+		elif trail.is_empty() or trail[-1].distance_to(ball.pos) >= 7.0:
+			trail.append(ball.pos)
+		while trail.size() > sim.tuning.trail_dots:
+			trail.remove_at(0)
+		_trails[ball] = trail
 
 
 func _draw() -> void:
@@ -89,6 +119,11 @@ func _draw() -> void:
 	var piercing := sim.effects.has("pierce")
 	var radius := sim.ball_radius()
 	var ball := _art("ball%.2f%s" % [radius, piercing], func() -> ImageTexture: return Art.ball(radius, piercing))
+	for b: GameSim.Ball in _trails:
+		var trail := _trails[b]
+		for i in trail.size():
+			var half := roundf(lerpf(1.0, radius * 0.6, float(i) / trail.size()))
+			draw_rect(Rect2(trail[i].round() - Vector2(half, half), Vector2(half, half) * 2.0), Color(1.0, 0.93, 0.6, 0.18 + 0.3 * i / trail.size()))
 	for b in sim.balls:
 		draw_texture(ball, (b.pos - ball.get_size() * 0.5).round())
 	for c in sim.capsules:

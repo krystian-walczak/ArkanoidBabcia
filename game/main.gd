@@ -33,6 +33,7 @@ var gm := GmPanel.new()
 var screens := Screens.new()
 var view := GameView.new()
 var sfx := Sfx.new()
+var confetti := Confetti.new()
 
 var _bot := Bot.new()
 var _photo := TextureRect.new()
@@ -56,6 +57,8 @@ var _effect := 0
 var _photo_shift := 0.0
 var _album_page := 0
 var _album_photo := false
+## Where the settings screen returns to.
+var _settings_from := State.MENU
 var _saving := -1
 var _saving_result := {}
 var _message := ""
@@ -65,6 +68,7 @@ var _message_time := 0.0
 
 func _ready() -> void:
 	Input.use_accumulated_input = false
+	RenderingServer.set_default_clear_color(Color("0d1226"))
 	get_tree().auto_accept_quit = true
 	_load_saved_tuning()
 	gm_enabled = OS.has_feature("editor") or FileAccess.file_exists(_beside_exe("gamemaster.txt")) \
@@ -76,6 +80,7 @@ func _ready() -> void:
 			_levels.append(file)
 	_levels.sort()
 	save.load_game()
+	_apply_settings()
 	library = PhotoLibrary.new((load("res://assets/placeholder.png") as Texture2D).get_image())
 	if photo_folder == "":
 		# Development never touches the real folder.
@@ -90,6 +95,11 @@ func _ready() -> void:
 	_layout()
 	start_level()
 	_set_state(State.MENU)
+	if gm_enabled and "--bot" in OS.get_cmdline_user_args():
+		# For testing the exported game without anyone at the keyboard.
+		pause_on_focus_loss = false
+		gm.set_bot(true)
+		_on_chosen("play")
 
 
 func _beside_exe(file: String) -> String:
@@ -130,11 +140,17 @@ func _build_scene() -> void:
 	_game_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_game_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_game_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The viewport already multiplied its colours by their alpha. Doing it again would darken
+	# everything see-through.
+	var blend := CanvasItemMaterial.new()
+	blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	_game_picture.material = blend
 	middle.add_child(_game_picture)
 	_border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_border.draw.connect(_draw_border)
 	middle.add_child(_border)
+	middle.add_child(confetti)
 
 	var front := _layer(1)
 	front.add_child(screens)
@@ -239,12 +255,22 @@ func _draw_border() -> void:
 	_border.draw_rect(r.grow(2), Color("66789f"), false, 4.0)
 
 
+func _make_level() -> Level:
+	if testing:
+		return Level.load_file(TEST_LEVEL)
+	if level_index >= _levels.size():
+		var level := Generator.make(level_index, tuning)
+		if level:
+			return level
+		push_warning("No generated level for %d, using a handmade one" % level_index)
+	return Level.load_file(LEVEL_DIR + _levels[level_index % _levels.size()])
+
+
 func start_level() -> void:
-	# Until all levels exist, the game starts over after the last one.
-	var file := TEST_LEVEL if testing else LEVEL_DIR + _levels[level_index % _levels.size()]
-	sim.start(Level.load_file(file), tuning, gm.difficulty, randi(), save.score,
+	sim.start(_make_level(), tuning, gm.difficulty, randi(), save.score,
 		0 if testing else level_index)
 	_message_time = 0.0
+	confetti.clear()
 	view.show_sim(sim)
 	_clarity = tuning.clarity(0.0)
 	_brightness = tuning.photo_brightness
@@ -266,7 +292,7 @@ func _set_state(next: State) -> void:
 		State.LOST:
 			screens.open("lost")
 		State.REWARD:
-			screens.open("reward", {"title": PRAISE[level_index % PRAISE.size()], "caption": library.caption(_photo_id),
+			screens.open("reward", {"title": _praise(), "caption": library.caption(_photo_id),
 				"can_save": library.original(_photo_id) != ""})
 		State.ALBUM:
 			_open_album()
@@ -274,6 +300,12 @@ func _set_state(next: State) -> void:
 			screens.open("")
 	_win_time = 0.0
 	_update_mouse()
+
+
+func _praise() -> String:
+	if not testing and level_index == _levels.size() - 1:
+		return "Brawo! Wszystkie obrazki!"
+	return PRAISE[level_index % PRAISE.size()]
 
 
 func _update_mouse() -> void:
@@ -330,10 +362,23 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _toggle_fullscreen() -> void:
 	var w := get_window()
-	if w.mode == Window.MODE_WINDOWED:
-		w.mode = Window.MODE_EXCLUSIVE_FULLSCREEN
-	else:
-		w.mode = Window.MODE_WINDOWED
+	save.fullscreen = w.mode == Window.MODE_WINDOWED
+	w.mode = Window.MODE_EXCLUSIVE_FULLSCREEN if save.fullscreen else Window.MODE_WINDOWED
+	save.save_game()
+
+
+## The window starts in full screen, so only the other choice needs a change.
+func _apply_settings() -> void:
+	sfx.volume = float(save.volume) / SaveGame.MAX_VOLUME
+	gm.vsync = save.vsync
+	if not save.vsync:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	if not save.fullscreen:
+		get_window().mode = Window.MODE_WINDOWED
+
+
+func _open_settings() -> void:
+	screens.open("settings", {"volume": save.volume, "vsync": save.vsync, "fullscreen": save.fullscreen})
 
 
 func _process(delta: float) -> void:
@@ -415,6 +460,7 @@ func _handle_events() -> void:
 				_show_message("Mała pomoc!", true)
 			GameSim.Ev.CAUGHT:
 				var good := PowerUps.GOOD.has(e.id)
+				view.sparkle(good)
 				sfx.play("life" if e.id == "life" else ("good" if good else "bad"))
 				_show_message(PowerUps.LABELS[e.id], good)
 			GameSim.Ev.BALL_LOST:
@@ -428,6 +474,7 @@ func _handle_events() -> void:
 				if not testing and not save.complete_level(level_index, sim.score):
 					push_warning("Could not save the progress")
 				_set_state(State.WINNING)
+				confetti.burst(tuning.confetti_pieces)
 
 
 func _show_message(text: String, good: bool) -> void:
@@ -497,6 +544,27 @@ func _on_chosen(action: String) -> void:
 			_start_saving(action == "wallpaper")
 		"difficulty":
 			screens.open("difficulty")
+		"settings":
+			_settings_from = state
+			_open_settings()
+		"settings_done":
+			_set_state(_settings_from)
+		"quieter", "louder":
+			save.volume = clampi(save.volume + (1 if action == "louder" else -1), 0, SaveGame.MAX_VOLUME)
+			sfx.volume = float(save.volume) / SaveGame.MAX_VOLUME
+			save.save_game()
+			# An example at the new volume.
+			sfx.play("brick")
+			_open_settings()
+		"fullscreen":
+			_toggle_fullscreen()
+			_open_settings()
+		"vsync":
+			save.vsync = not save.vsync
+			gm.vsync = save.vsync
+			_on_gm_command("vsync")
+			save.save_game()
+			_open_settings()
 		"easy", "normal", "hard":
 			save.difficulty = ["easy", "normal", "hard"].find(action)
 			save.save_game()
@@ -600,6 +668,11 @@ func _on_gm_command(id: String) -> void:
 		"previous", "next":
 			testing = false
 			level_index = maxi(level_index + (1 if id == "next" else -1), 0)
+			start_level()
+			_set_state(State.PLAYING)
+		"endless":
+			testing = false
+			level_index = maxi(level_index + 1, _levels.size())
 			start_level()
 			_set_state(State.PLAYING)
 		"effect":

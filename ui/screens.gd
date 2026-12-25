@@ -91,20 +91,22 @@ func open(kind: String, data: Dictionary = {}) -> void:
 	match kind:
 		"menu":
 			_card("Arkanoid Babci", 110, "", [["Graj dalej" if data.get("started", false) else "Graj", "play"],
-				["Poziom trudności: %s" % data.get("difficulty", ""), "difficulty"], ["Album ze zdjęciami", "album"], ["Koniec", "quit"]])
+				["Poziom trudności: %s" % data.get("difficulty", ""), "difficulty"], ["Album ze zdjęciami", "album"], ["Ustawienia", "settings"], ["Koniec", "quit"]])
 		"album":
 			_album()
+		"settings":
+			_settings()
 		"difficulty":
 			_card("Poziom trudności", 84, "", [["Łatwy", "easy"], ["Normalny", "normal"], ["Trudny", "hard"]])
 		"pause":
-			_card("Pauza", 96, "", [["Graj dalej", "resume"], ["Menu główne", "menu"]])
+			_card("Pauza", 96, "", [["Graj dalej", "resume"], ["Ustawienia", "settings"], ["Menu główne", "menu"]])
 		"lost":
 			_card("Ojej!", 96, "Nic nie szkodzi, spróbujmy jeszcze raz.", [["Jeszcze raz", "retry"], ["Menu główne", "menu"]])
 		"reward":
 			_reward()
 
 
-func _card(title: String, title_size: int, message: String, buttons: Array) -> void:
+func _card(title: String, title_size: int, message: String, buttons: Array) -> VBoxContainer:
 	var shade := ColorRect.new()
 	shade.color = Color(0.03, 0.04, 0.1, 0.55)
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -127,6 +129,27 @@ func _card(title: String, title_size: int, message: String, buttons: Array) -> v
 		box.add_child(_label(message, 52, TEXT))
 	for i in buttons.size():
 		var b := _button(buttons[i][0], buttons[i][1], i == 0)
+		b.size_flags_horizontal = SIZE_SHRINK_CENTER
+		box.add_child(b)
+	return box
+
+
+func _settings() -> void:
+	var box := _card("Ustawienia", 84, "", [])
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", _px(20))
+	box.add_child(row)
+	var volume: int = _data.get("volume", 0)
+	row.add_child(_bar_button("–", "quieter", 140, 64))
+	# Blocks and a number, so the level is clear without relying on colour.
+	var text := _label("Dźwięk: %s" % ("wyłączony" if volume == 0 else "%d z %d" % [volume, SaveGame.MAX_VOLUME]), 52, TEXT)
+	text.custom_minimum_size.x = _px(520)
+	row.add_child(text)
+	row.add_child(_bar_button("+", "louder", 140, 64))
+	for line: Array in [["Pełny ekran: %s" % ("tak" if _data.get("fullscreen", true) else "nie"), "fullscreen"],
+			["Płynny obraz (V-Sync): %s" % ("tak" if _data.get("vsync", true) else "nie"), "vsync"], ["Gotowe", "settings_done"]]:
+		var b := _button(line[0], line[1], line[1] == "settings_done")
 		b.size_flags_horizontal = SIZE_SHRINK_CENTER
 		box.add_child(b)
 

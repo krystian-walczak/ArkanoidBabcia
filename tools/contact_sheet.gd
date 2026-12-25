@@ -1,6 +1,7 @@
 extends SceneTree
 ## Draws all levels into one picture for review.
-## Run: godot --path . --script res://tools/contact_sheet.gd -- <output.png>
+## Run: godot --path . --script res://tools/contact_sheet.gd -- <output.png> [first level]
+## Levels after 30 come from the generator.
 
 const CELL := Vector2(660, 226)
 
@@ -12,17 +13,20 @@ class Sheet:
 	var _art: Array[ImageTexture] = []
 
 	func _draw() -> void:
+		var args := OS.get_cmdline_user_args()
+		var first := int(args[1]) if args.size() > 1 else 1
 		var font := ThemeDB.fallback_font
 		draw_rect(Rect2(0, 0, CELL.x * 5, CELL.y * 6), Color("20284a"))
 		for i in 30:
-			var level := Level.load_file("res://data/levels/%02d.txt" % (i + 1))
+			var number := first + i
+			var level := Level.load_file("res://data/levels/%02d.txt" % number) if number <= Generator.FIRST else Generator.make(number - 1, Tuning.new())
 			var at := Vector2(i % 5, i / 5) * CELL + Vector2(18, 8)
 			draw_rect(Rect2(at, Vector2(624, 208)), Color("2c3a5e"))
 			var types := {}
 			for type: String in level.types.values():
 				types[type] = true
 			types.erase("normal")
-			draw_string(font, at + Vector2(8, 24), "%d. %s" % [i + 1, level.title], HORIZONTAL_ALIGNMENT_LEFT, -1, 24)
+			draw_string(font, at + Vector2(8, 24), "%d. %s" % [number, level.title], HORIZONTAL_ALIGNMENT_LEFT, -1, 24)
 			draw_string(font, at + Vector2(330, 22), "%d bricks  %s" % [level.destructible_count(), ", ".join(types.keys())],
 				HORIZONTAL_ALIGNMENT_RIGHT, 286, 17, Color("ffd23f"))
 			var art := {}

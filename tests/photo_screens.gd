@@ -55,7 +55,7 @@ func _effects(main: Node) -> void:
 	await _wait(1.0)
 	var steps: Array[float] = [0.0, 0.3, 0.5, 0.65, 0.85, 1.0]
 	var sheet := Image.create_empty(480 * steps.size(), 270 * 6, false, Image.FORMAT_RGB8)
-	main._game_picture.modulate.a = 0.0
+	main._game_picture.modulate = Color(0, 0, 0, 0)
 	for effect in 6:
 		main._show_photo(main._photo_id, effect)
 		for i in steps.size():
@@ -68,7 +68,7 @@ func _effects(main: Node) -> void:
 			sheet.blit_rect(image, Rect2i(0, 0, 480, 270), Vector2i(i * 480, effect * 270))
 	sheet.save_png(_out.path_join("effects.png"))
 	main.gm.clarity_preview = -1.0
-	main._game_picture.modulate.a = 1.0
+	main._game_picture.modulate = Color.WHITE
 
 
 func _wait(seconds: float) -> void:

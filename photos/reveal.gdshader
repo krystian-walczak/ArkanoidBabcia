@@ -62,7 +62,7 @@ void fragment() {
 		// A soft picture drawn with few colours and visible 16-bit dithering.
 		float block = max(floor(mix(6.0, 2.0, clarity) * unit + 0.5), 1.0);
 		color = blurred((floor(UV * size / block) + 0.5) * block / size, size, amount * 6.8);
-		float levels = mix(3.0, 24.0, clarity * clarity);
+		float levels = mix(7.0, 24.0, clarity * clarity);
 		float gray = dot(color, vec3(0.3, 0.59, 0.11));
 		vec3 cool = mix(vec3(0.08, 0.1, 0.3), vec3(1.0, 0.92, 0.7), gray);
 		color = mix(cool, color, smoothstep(0.1, 0.8, clarity));

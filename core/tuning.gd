@@ -51,6 +51,17 @@ extends Resource
 ## Bad capsules start at zero on level 1 and reach their full share on this level.
 @export_range(1, 30, 1) var full_bad_share_at_level: int = 12
 
+@export_group("Endless levels")
+@export_range(40, 200, 5) var endless_min_bricks: int = 85
+@export_range(60, 300, 5) var endless_max_bricks: int = 150
+@export_range(0, 0.6, 0.05) var endless_tough_share: float = 0.3
+@export_range(0, 10, 2) var endless_max_explosive: int = 6
+@export_range(0, 10, 2) var endless_max_solid: int = 4
+## Special bricks reach their full share this many levels after the handmade ones.
+@export_range(1, 60, 1) var endless_growth_levels: int = 20
+@export_range(2, 15, 0.5) var endless_max_minutes: float = 7.0
+@export_range(60, 200, 5) var endless_open_space: float = 110.0
+
 @export_group("Help with the last bricks")
 @export_range(0, 30, 1) var help_when_left: int = 6
 @export_range(3, 60, 1) var help_after: float = 12.0
@@ -77,6 +88,9 @@ extends Resource
 @export_group("Effects")
 @export_range(0, 4, 0.5) var shake_pixels: float = 1.0
 @export_range(0, 16, 1) var particles_per_brick: int = 6
+## Dots behind the ball. 0 turns the trail off.
+@export_range(0, 8, 1) var trail_dots: int = 4
+@export_range(0, 200, 10) var confetti_pieces: int = 90
 @export_range(0, 1, 0.05) var sound_volume: float = 0.7
 @export_range(0, 0.3, 0.01) var pitch_variation: float = 0.06
 

@@ -39,7 +39,8 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
     & $godot --editor --path .                                             # editor
     powershell -ExecutionPolicy Bypass -File tools\build_release.ps1 -GameMaster   # omit -GameMaster for the gift
 
-Level overview: `--script res://tools/contact_sheet.gd -- C:/full/path/docs/levels.png` (needs a window).
+Level overview: `--script res://tools/contact_sheet.gd -- C:/full/path/docs/levels.png` (needs a window). Add a first level
+number, such as 31, to see generated ones.
 Bricks are twice as wide as tall, so a picture 14 rows high should be about 8-14 cells wide.
 Never shield bricks from below with a wide row of solid ones.
 
@@ -56,6 +57,7 @@ Godot can print errors and still exit with 0, so check output for `SCRIPT ERROR`
   input and a time step, returns events. Everything here is testable headless.
 - `game/`: nodes that feed input to the simulation and draw its state and events.
 - `ui/`: menus, HUD, reward screen, Album. `photos/`: loading, EXIF, reveal shaders, saving.
+- `core/generator.gd`: endless levels after level 30, seeded by the level number.
 - `core/powerups.gd`: power-up list, drop weights and labels. `core/save_game.gd`: autosave with backup.
 - `data/`: `levels/*.txt` (a palette colour can be followed by tough, solid or explosive), `test_level.txt` and `tuning.cfg` (values saved from Game Master mode).
 - `core/tuning.gd`: every tuning value with its default and range.
