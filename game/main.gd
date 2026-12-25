@@ -1,7 +1,7 @@
 extends Node
 ## Connects input, simulation, drawing, screens and the Game Master panel.
 
-enum State { MENU, PLAYING, PAUSED, LOST, WINNING, REWARD, ALBUM }
+enum State { MENU, PLAYING, PAUSED, LOST, WINNING, REWARD, ALBUM, INTRO, BLOCKS }
 
 const GAME_SIZE := Vector2(640, 360)
 const MAX_FRAME := 0.05
@@ -26,6 +26,8 @@ var pictures_folder := ""
 var wallpaper_arguments: PackedStringArray = []
 var state := State.MENU
 var pause_on_focus_loss := true
+## The cards that introduce new materials. Tests switch them off.
+var show_intros := true
 var gm_enabled := false
 ## Lets tests save somewhere harmless.
 var tuning_file_override := ""
@@ -57,6 +59,7 @@ var _effect := 0
 var _photo_shift := 0.0
 var _album_page := 0
 var _album_photo := false
+var _blocks_page := 0
 ## Where the settings screen returns to.
 var _settings_from := State.MENU
 var _saving := -1
@@ -296,10 +299,34 @@ func _set_state(next: State) -> void:
 				"can_save": library.original(_photo_id) != ""})
 		State.ALBUM:
 			_open_album()
+		State.INTRO:
+			screens.open("blocks", {"intro": true, "ids": _new_materials()})
+		State.BLOCKS:
+			_open_blocks()
 		_:
 			screens.open("")
 	_win_time = 0.0
 	_update_mouse()
+
+
+## Materials of this level that the player has not met yet, at most one screen of them.
+func _new_materials() -> Array[String]:
+	var ids: Array[String] = []
+	for id in Materials.all():
+		if id not in save.known and sim.bricks.values().any(func(b: GameSim.Block) -> bool: return b.id == id):
+			ids.append(id)
+	return ids.slice(0, Screens.BLOCKS_PER_PAGE)
+
+
+func _begin_playing() -> void:
+	_set_state(State.INTRO if show_intros and not testing and not _new_materials().is_empty() else State.PLAYING)
+
+
+func _open_blocks() -> void:
+	var ids := Materials.all().filter(func(id: String) -> bool: return id in save.known)
+	var pages := maxi(1, ceili(float(ids.size()) / Screens.BLOCKS_PER_PAGE))
+	_blocks_page = posmod(_blocks_page, pages)
+	screens.open("blocks", {"ids": ids.slice(_blocks_page * Screens.BLOCKS_PER_PAGE, (_blocks_page + 1) * Screens.BLOCKS_PER_PAGE), "pages": pages})
 
 
 func _praise() -> String:
@@ -358,6 +385,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_state(State.PLAYING)
 		elif state == State.ALBUM:
 			_on_chosen("album" if _album_photo else "menu")
+		elif state == State.BLOCKS:
+			_on_chosen("menu")
+		elif state == State.INTRO:
+			_on_chosen("begin")
+	elif event.is_action_pressed("primary") and state == State.INTRO and event is InputEventKey:
+		_on_chosen("begin")
 	elif event.is_action_pressed("primary") and state == State.PLAYING and not gm.visible:
 		sim.primary()
 
@@ -388,6 +421,8 @@ func _process(delta: float) -> void:
 	var dt := 0.0 if frozen else minf(delta, MAX_FRAME) * gm.game_speed
 	if state == State.PLAYING and dt > 0.0:
 		_play(dt)
+	elif state == State.INTRO and gm.bot:
+		_on_chosen("begin")
 	elif state == State.WINNING:
 		_win_time += dt
 		if _win_time >= REWARD_DELAY:
@@ -444,15 +479,14 @@ func _handle_events() -> void:
 			GameSim.Ev.LAUNCH:
 				sfx.play("launch")
 			GameSim.Ev.BRICK:
-				sfx.play("brick", true)
-				view.brick_broken(e.cell, e.key)
+				sfx.play_block(e.block.id, e.step, false)
+				view.brick_broken(e.cell, e.block)
 			GameSim.Ev.CRACK:
-				sfx.play("tough", true)
+				sfx.play_block(e.block.id, e.step, true)
+				view.brick_cracked(e.cell, e.block)
 			GameSim.Ev.SOLID:
-				sfx.play("solid", true)
-			GameSim.Ev.EXPLODE:
-				sfx.play("explode")
-				view.explosion(e.pos)
+				sfx.play_block(e.block.id, 0, false)
+				view.debris(e.cell, e.block, 0.6)
 			GameSim.Ev.LASER:
 				sfx.play("laser", true)
 			GameSim.Ev.FLOOR:
@@ -535,7 +569,17 @@ func _on_chosen(action: String) -> void:
 				testing = false
 				level_index = save.level
 			start_level()
-			_set_state(State.PLAYING)
+			_begin_playing()
+		"begin":
+			for id in _new_materials():
+				save.known.append(id)
+			save.save_game()
+			_begin_playing()
+		"blocks":
+			_set_state(State.BLOCKS)
+		"blocks_back", "blocks_forward":
+			_blocks_page += 1 if action == "blocks_forward" else -1
+			_open_blocks()
 		"resume":
 			_set_state(State.PLAYING)
 		"album":
@@ -557,7 +601,7 @@ func _on_chosen(action: String) -> void:
 			sfx.volume = float(save.volume) / SaveGame.MAX_VOLUME
 			save.save_game()
 			# An example at the new volume.
-			sfx.play("brick")
+			sfx.play("m_classic")
 			_open_settings()
 		"fullscreen":
 			_toggle_fullscreen()
@@ -682,6 +726,15 @@ func _on_gm_command(id: String) -> void:
 			_set_state(State.PLAYING)
 		"effect":
 			_show_photo(_photo_id, (_effect + 1) % PhotoLibrary.EFFECTS)
+		"intro":
+			# Shows the cards of this level again.
+			for block: GameSim.Block in sim.bricks.values():
+				save.known.erase(block.id)
+			_set_state(State.INTRO)
+		"all_blocks":
+			# Not saved until the next real save.
+			save.known = Materials.all()
+			_set_state(State.BLOCKS)
 		"test":
 			testing = true
 			start_level()

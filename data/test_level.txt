@@ -1,14 +1,36 @@
-// Every brick type side by side. Opened from Game Master mode, not part of the game.
-title: Test
-n = #5a8cff
-t = #38b048 tough
-s = #8c98b0 solid
-e = #ff8a2a explosive
+// Every material in a group of its own. Groups above each other react.
+// Opened from Game Master mode, not part of the game.
+title: Klocki
+b = #f05090 balloon
+g = #8cd8f0 glass
+w = wood
+n = concrete
+s = steel
+f = firework
+x = explosive
+F = fire
+B = bell
+e = electric
+c = #5a8cff classic
+m = #58d060 gummy
+i = ice
+y = clay
+r = water
+h = honey
+a = sand
+G = gold
+P = gift
+R = rainbow
 
 grid:
-nnnnnnnnnnnnnnnnnnnnnnnnnn
-nnneeennnnneeennnnneeennnn
-nnnnnnnnnnnnnnnnnnnnnnnnnn
-tttttttttttttttttttttttttt
+bbb..ggg..www...nnn..sss..
+bbb..ggg..www...nnn..sss..
 ..........................
-ss..ss..ss......ss..ss..ss
+fff..xxx..FFF...BBB..eee..
+fff..xxx..FFF...BBB..eee..
+..........................
+ccc..mmm..iii...yyy..rrr..
+ccc..mmm..iii...yyy..rrr..
+..........................
+hhh..aaa..GGG...PPP..RRR..
+hhh..aaa..GGG...PPP..RRR..

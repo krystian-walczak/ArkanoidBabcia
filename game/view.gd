@@ -10,7 +10,24 @@ const WALL_DARK := Color("39466a")
 
 var sim: GameSim
 
-var _brick_art: Dictionary[String, ImageTexture] = {}
+## Debris: count, size, speed, upward push, gravity, life and colours (none = the block's own).
+const DEBRIS: Dictionary[String, Array] = {
+	"chip": [6, 3, 70, 40, 320, 0.4, []],
+	"splinter": [6, 3, 80, 50, 260, 0.45, ["c88848", "7a4218"]],
+	"dust": [8, 2, 45, 15, 120, 0.45, []],
+	"spark": [7, 2, 120, 50, 260, 0.3, ["fff4a8", "ffb030"]],
+	"shard": [8, 2, 90, 40, 380, 0.4, ["ffffff", "b8f0ff"]],
+	"rag": [6, 3, 90, 40, 160, 0.4, []],
+	"drop": [8, 2, 75, 70, 420, 0.4, []],
+	"coin": [8, 3, 75, 110, 380, 0.5, ["ffe860", "ffb800"]],
+	"confetti": [9, 2, 90, 70, 180, 0.5, ["f03848", "ffe030", "38c048", "3080f0"]]}
+## Animation pictures per second.
+const ANIMATION := {"explosive": 3.0, "electric": 5.0, "water": 4.0, "fire": 7.0, "gold": 3.0, "rainbow": 4.0}
+const WOBBLE_TIME := 0.35
+
+var _time := 0.0
+## Blocks hit a moment ago, for the wobble and the swinging bell.
+var _touched: Dictionary[Vector2i, float] = {}
 var _cache: Dictionary[String, ImageTexture] = {}
 var _heart := Art.heart()
 var _particles: Array[Dictionary] = []
@@ -25,11 +42,7 @@ var _trails: Dictionary[GameSim.Ball, PackedVector2Array] = {}
 
 func show_sim(p_sim: GameSim) -> void:
 	sim = p_sim
-	_brick_art.clear()
-	for key in sim.level.colors:
-		var type := sim.level.types.get(key, "normal") as String
-		_brick_art[key] = Art.brick(sim.level.colors[key], type)
-		_brick_art[key + "cracked"] = Art.brick(sim.level.colors[key], type, true)
+	_touched.clear()
 	_particles.clear()
 	_flashes.clear()
 	_bounces.clear()
@@ -37,15 +50,31 @@ func show_sim(p_sim: GameSim) -> void:
 	_shake = 0.0
 
 
-func brick_broken(cell: Vector2i, key: String) -> void:
+func brick_broken(cell: Vector2i, block: GameSim.Block) -> void:
 	_flashes.append({"cell": cell, "time": FLASH_TIME})
 	_shake = SHAKE_TIME
+	_touched.erase(cell)
+	debris(cell, block, 1.0)
+
+
+func brick_cracked(cell: Vector2i, block: GameSim.Block) -> void:
+	_touched[cell] = WOBBLE_TIME
+	debris(cell, block, 0.4)
+
+
+func debris(cell: Vector2i, block: GameSim.Block, share: float) -> void:
+	var kind: Array = DEBRIS[Materials.TABLE[block.id].debris]
 	var center := GameSim.cell_rect(cell).get_center()
-	for i in sim.tuning.particles_per_brick:
-		_particles.append({
-			"pos": center + Vector2(randf_range(-9, 9), randf_range(-3, 3)),
-			"vel": Vector2(randf_range(-70, 70), randf_range(-80, 20)),
-			"color": sim.level.colors[key], "time": randf_range(0.25, 0.45)})
+	var colors: Array = kind[6]
+	for i in ceili(kind[0] * share * sim.tuning.particle_amount):
+		_add_particle(center + Vector2(randf_range(-9, 9), randf_range(-3, 3)),
+			Vector2(randf_range(-1, 1) * kind[2], randf_range(-1, 0.4) * kind[2] * 0.7 - kind[3]),
+			block.color if colors.is_empty() else Color(colors[i % colors.size()] as String), kind[5] * randf_range(0.7, 1.1), kind[1], kind[4])
+
+
+func _add_particle(pos: Vector2, vel: Vector2, color: Color, life: float, size: float = 3.0, gravity: float = 320.0) -> void:
+	if _particles.size() < sim.tuning.max_particles:
+		_particles.append({"pos": pos, "vel": vel, "color": color, "time": life, "size": size, "gravity": gravity})
 
 
 func paddle_hit(event: Dictionary) -> void:
@@ -75,27 +104,31 @@ func _draw_bounces() -> void:
 func sparkle(good: bool) -> void:
 	for i in 10:
 		var x := sim.paddle_x + randf_range(-0.5, 0.5) * sim.paddle_width()
-		_particles.append({"pos": Vector2(x, GameSim.PADDLE_Y - 2), "vel": Vector2(randf_range(-30, 30), randf_range(-130, -50)),
-			"color": Color("8cf0a8") if good else Color("ff7a5a"), "time": randf_range(0.2, 0.4)})
+		_add_particle(Vector2(x, GameSim.PADDLE_Y - 2), Vector2(randf_range(-30, 30), randf_range(-130, -50)),
+			Color("8cf0a8") if good else Color("ff7a5a"), randf_range(0.2, 0.4))
 
 
 func explosion(pos: Vector2) -> void:
 	_shake = SHAKE_TIME * 1.5
 	for i in 14:
 		var a := randf() * TAU
-		_particles.append({"pos": pos, "vel": Vector2(cos(a), sin(a)) * randf_range(60, 170),
-			"color": Color("ffb030") if i % 2 == 0 else Color("fff4a8"), "time": randf_range(0.2, 0.4)})
+		_add_particle(pos, Vector2(cos(a), sin(a)) * randf_range(60, 170), Color("ffb030") if i % 2 == 0 else Color("fff4a8"), randf_range(0.2, 0.4))
 
 
 func animate(dt: float) -> void:
 	_shake = maxf(_shake - dt, 0.0)
+	_time += dt
+	for cell: Vector2i in _touched.keys():
+		_touched[cell] -= dt
+		if _touched[cell] <= 0.0:
+			_touched.erase(cell)
 	for list: Array[Dictionary] in [_particles, _flashes]:
 		for i in range(list.size() - 1, -1, -1):
 			list[i].time -= dt
 			if list[i].time <= 0.0:
 				list.remove_at(i)
 	for p in _particles:
-		p.vel.y += 320.0 * dt
+		p.vel.y += p.gravity * dt
 		p.pos += p.vel * dt
 	_update_trails(dt)
 	var strength := sim.tuning.shake_pixels if sim and _shake > 0.0 else 0.0
@@ -126,14 +159,12 @@ func _draw() -> void:
 		return
 	_draw_frame()
 	for cell in sim.bricks:
-		var key := sim.bricks[cell] + ("cracked" if sim.cracked.has(cell) else "")
-		draw_texture(_brick_art[key], GameSim.cell_rect(cell).position)
+		_draw_block(cell, sim.bricks[cell])
 	for f in _flashes:
 		draw_rect(GameSim.cell_rect(f.cell), Color(1, 1, 1, f.time / FLASH_TIME))
 	for p in _particles:
 		var at: Vector2 = p.pos.round()
-		draw_rect(Rect2(at - Vector2.ONE, Vector2(5, 5)), Art.OUTLINE)
-		draw_rect(Rect2(at, Vector2(3, 3)), p.color)
+		draw_rect(Rect2(at, Vector2(p.size, p.size)), p.color)
 
 	if sim.has_floor:
 		draw_rect(Rect2(8, GameSim.FLOOR_Y - 1, 624, 5), Art.OUTLINE)
@@ -157,6 +188,25 @@ func _draw() -> void:
 		draw_texture(_art("capsule" + c.id, Art.capsule.bind(c.id)), (c.pos - GameSim.CAPSULE * 0.5).round())
 	if show_bounces:
 		_draw_bounces()
+
+
+func _draw_block(cell: Vector2i, block: GameSim.Block) -> void:
+	var rect := GameSim.cell_rect(cell)
+	var damage := Materials.hits(block.id) - block.hits
+	var frames: int = Materials.TABLE[block.id].get("frames", 1)
+	var frame := 0
+	if frames > 1:
+		# Neighbours are not in step, so a group never blinks as one.
+		frame = posmod(int(_time * ANIMATION[block.id] + cell.x * 0.7 + cell.y * 1.3), frames)
+	if _touched.has(cell):
+		var swing := sin(_touched[cell] * 40.0) * _touched[cell] / WOBBLE_TIME
+		if block.id == "bell":
+			frame = roundi(swing * 1.4)
+		elif block.id == "gummy":
+			rect = rect.grow_individual(swing * 3.0, -swing * 1.5, swing * 3.0, -swing * 1.5)
+	draw_texture_rect(BlockArt.texture(block.id, block.color, damage, frame), rect, false)
+	if block.burning:
+		draw_texture_rect(BlockArt.texture("burning", Color.ORANGE, 0, int(_time * 9.0) % 3), rect, false)
 
 
 func _art(key: String, make: Callable) -> ImageTexture:

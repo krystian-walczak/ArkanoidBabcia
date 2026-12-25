@@ -16,6 +16,8 @@ var score := 0
 var volume := MAX_VOLUME
 var vsync := true
 var fullscreen := true
+## Block materials the player has already been shown.
+var known: Array[String] = []
 
 
 func load_game() -> bool:
@@ -28,7 +30,7 @@ func save_game() -> bool:
 	if file == null:
 		return false
 	file.store_string(JSON.stringify({"version": 1, "difficulty": difficulty, "level": level,
-		"unlocked": unlocked, "score": score, "volume": volume, "vsync": vsync, "fullscreen": fullscreen}, "\t"))
+		"unlocked": unlocked, "score": score, "volume": volume, "vsync": vsync, "fullscreen": fullscreen, "known": known}, "\t"))
 	file.close()
 	if file.get_error() != OK:
 		return false
@@ -75,4 +77,10 @@ func _read(file: String) -> bool:
 	volume = clampi(int(loud), 0, MAX_VOLUME) if loud is float or loud is int else MAX_VOLUME
 	vsync = _flag(data.get("vsync"))
 	fullscreen = _flag(data.get("fullscreen"))
+	known.clear()
+	var blocks: Variant = data.get("known")
+	if blocks is Array:
+		for id: Variant in blocks:
+			if id is String and Materials.TABLE.has(id) and id not in known:
+				known.append(id)
 	return true

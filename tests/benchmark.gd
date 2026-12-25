@@ -9,6 +9,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var main: Node = load("res://game/main.tscn").instantiate()
 	main.pause_on_focus_loss = false
+	main.show_intros = false
 	main.save.path = "user://test_%d.json" % OS.get_process_id()
 	root.mode = Window.MODE_WINDOWED
 	root.borderless = true

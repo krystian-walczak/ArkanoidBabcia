@@ -62,6 +62,34 @@ extends Resource
 @export_range(2, 15, 0.5) var endless_max_minutes: float = 7.0
 @export_range(60, 200, 5) var endless_open_space: float = 110.0
 
+@export_group("Materials")
+@export_range(0, 2, 0.1) var particle_amount: float = 1.0
+@export_range(20, 400, 10) var max_particles: int = 160
+## Ball speed factor right after the hit. It fades back to normal within block_speed_time.
+@export_range(1, 1.5, 0.05) var ice_speed: float = 1.15
+@export_range(0.5, 1, 0.05) var sand_speed: float = 0.75
+@export_range(1, 1.5, 0.05) var gummy_speed: float = 1.25
+@export_range(0.2, 5, 0.1) var block_speed_time: float = 1.5
+@export_range(0, 1, 0.05) var honey_time: float = 0.3
+@export_range(0, 1000, 10) var gold_points: int = 150
+@export_range(0, 1, 0.05) var gift_bad_share: float = 0.3
+
+@export_group("Chain reactions")
+@export_range(10, 80, 1) var explosive_radius: float = 30.0
+@export_range(10, 80, 1) var electric_radius: float = 30.0
+@export_range(10, 80, 1) var water_radius: float = 30.0
+@export_range(10, 80, 1) var fire_radius: float = 30.0
+@export_range(10, 80, 1) var bell_radius: float = 30.0
+@export_range(1, 8, 1) var electric_targets: int = 3
+@export_range(0.03, 0.3, 0.01) var chain_step: float = 0.1
+@export_range(0.1, 2, 0.1) var fuse_time: float = 0.5
+@export_range(0, 6, 1) var max_drops_per_chain: int = 2
+@export_range(0, 200, 5) var points_instead_of_drop: int = 50
+## The second reaction gives this many points, the third twice as many, and so on.
+@export_range(0, 50, 1) var chain_points: int = 10
+@export_range(2, 10, 1) var chain_label_from: int = 3
+@export_range(5, 30, 1) var big_chain_from: int = 10
+
 @export_group("Help with the last bricks")
 @export_range(0, 30, 1) var help_when_left: int = 6
 @export_range(3, 60, 1) var help_after: float = 12.0
@@ -91,7 +119,6 @@ extends Resource
 
 @export_group("Effects")
 @export_range(0, 4, 0.5) var shake_pixels: float = 1.0
-@export_range(0, 16, 1) var particles_per_brick: int = 6
 ## Dots behind the ball. 0 turns the trail off.
 @export_range(0, 8, 1) var trail_dots: int = 4
 @export_range(0, 200, 10) var confetti_pieces: int = 90

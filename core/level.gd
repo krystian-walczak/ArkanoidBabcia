@@ -4,11 +4,10 @@ extends RefCounted
 
 const COLS := 26
 const ROWS := 14
-const TYPES: Array[String] = ["normal", "tough", "solid", "explosive"]
 
 var title := ""
 var colors: Dictionary[String, Color] = {}
-## Brick type for each character: normal, tough (two hits), solid or explosive.
+## Material for each character, see core/materials.gd.
 var types: Dictionary[String, String] = {}
 var rows: PackedStringArray = []
 var errors: PackedStringArray = []
@@ -38,11 +37,18 @@ static func parse(text: String) -> Level:
 		elif line.contains("="):
 			var parts := line.split("=")
 			var key := parts[0].strip_edges()
+			# "#e8384f", "#e8384f glass" or just "wood", because some materials have a fixed colour.
 			var words := parts[1].strip_edges().split(" ", false)
-			level.colors[key] = Color.from_string(words[0], Color.MAGENTA)
-			level.types[key] = words[1] if words.size() > 1 else "normal"
+			var id := Materials.canonical(words[-1] if not words[-1].begins_with("#") else "classic")
+			level.types[key] = id
+			var own: String = Materials.TABLE[id].color if Materials.TABLE.has(id) else "ff00ff"
+			level.colors[key] = Color.from_string(words[0], Color.MAGENTA) if words[0].begins_with("#") else Color(own)
 	level._validate()
 	return level
+
+
+func material(key: String) -> String:
+	return Materials.canonical(types.get(key, "classic"))
 
 
 func brick_count() -> int:
@@ -56,7 +62,7 @@ func destructible_count() -> int:
 	var count := 0
 	for row in rows:
 		for key in row:
-			count += int(key != "." and types.get(key, "normal") != "solid")
+			count += int(key != "." and not Materials.is_solid(material(key)))
 	return count
 
 
@@ -69,7 +75,7 @@ func unreachable() -> Array[Vector2i]:
 		var c: Vector2i = queue.pop_back()
 		if seen.has(c) or c.x < 0 or c.x >= COLS or c.y < -1 or c.y > ROWS:
 			continue
-		if c.y >= 0 and c.y < rows.size() and types.get(rows[c.y][c.x], "normal") == "solid":
+		if c.y >= 0 and c.y < rows.size() and rows[c.y][c.x] != "." and Materials.is_solid(material(rows[c.y][c.x])):
 			continue
 		seen[c] = true
 		for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
@@ -77,14 +83,14 @@ func unreachable() -> Array[Vector2i]:
 	var closed: Array[Vector2i] = []
 	for y in rows.size():
 		for x in COLS:
-			if rows[y][x] != "." and types.get(rows[y][x], "normal") != "solid" and not seen.has(Vector2i(x, y)):
+			if rows[y][x] != "." and not Materials.is_solid(material(rows[y][x])) and not seen.has(Vector2i(x, y)):
 				closed.append(Vector2i(x, y))
 	return closed
 
 
 func _validate() -> void:
 	for key in types:
-		if types[key] not in TYPES:
+		if not Materials.TABLE.has(Materials.canonical(types[key])):
 			errors.append("unknown brick type '%s'" % types[key])
 	if title.is_empty():
 		errors.append("missing title")

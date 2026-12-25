@@ -63,8 +63,8 @@ static func expected_seconds(level: Level) -> float:
 	var hits := 0
 	for row in level.rows:
 		for key in row:
-			if key != "." and level.types[key] != "solid":
-				hits += 2 if level.types[key] == "tough" else 1
+			if key != "." and not Materials.is_solid(level.material(key)):
+				hits += Materials.hits(level.material(key))
 	return hits * SECONDS_PER_HIT
 
 
@@ -122,11 +122,11 @@ static func _build(rng: RandomNumberGenerator, level_index: int, tuning: Tuning)
 	level.title = theme
 	for i in 5:
 		level.colors["abcde"[i]] = Color(THEMES[theme][i])
-		level.types["abcde"[i]] = "tough" if i == tough_zone else "normal"
+		level.types["abcde"[i]] = "tough" if i == tough_zone else "classic"
 	level.colors["*"] = Color("ff7a2a")
 	level.types["*"] = "explosive"
 	level.colors["#"] = Color("8c98b0")
-	level.types["#"] = "solid"
+	level.types["#"] = "steel"
 	for y in Level.ROWS:
 		var half := ""
 		for x in Level.COLS / 2:

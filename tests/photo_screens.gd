@@ -17,6 +17,7 @@ func _run() -> void:
 	root.mode = Window.MODE_WINDOWED
 	root.borderless = true
 	main.pause_on_focus_loss = false
+	main.show_intros = false
 	main.save.path = "user://photo_screens_%d.json" % OS.get_process_id()
 	main.pictures_folder = _out.path_join("saved")
 	root.add_child(main)

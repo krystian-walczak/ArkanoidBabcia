@@ -66,7 +66,7 @@ func _level_files() -> void:
 func _level_rules() -> void:
 	_check(DirAccess.get_files_at("res://data/levels").size() == 30, "there should be 30 levels")
 	var closed := _grid(["ssssss" + ".".repeat(20), "saaaas" + ".".repeat(20), "ssssss" + ".".repeat(20)])
-	closed.types = {"a": "normal", "s": "solid"}
+	closed.types = {"a": "classic", "s": "steel"}
 	_check(closed.unreachable().size() == 4, "closed-in bricks were not found")
 	var t := Tuning.new()
 	_check(t.bad_share(2, 0) == 0.0 and is_equal_approx(t.bad_share(2, 20), 0.4), "bad capsule growth")
@@ -457,18 +457,21 @@ func _typed(rows: PackedStringArray) -> GameSim:
 	var sim := _sim(["a" + ".".repeat(25)])
 	var level := _grid(rows)
 	level.colors = {"a": Color.RED, "t": Color.RED, "s": Color.RED, "e": Color.RED}
-	level.types = {"a": "normal", "t": "tough", "s": "solid", "e": "explosive"}
+	level.types = {"a": "classic", "t": "tough", "s": "steel", "e": "explosive"}
 	sim.start(level, sim.tuning, 0)
 	return sim
 
 
+func _cracked(sim: GameSim) -> int:
+	return sim.bricks.values().filter(func(b: GameSim.Block) -> bool: return b.hits < Materials.hits(b.id)).size()
+
+
+## Details are in material_test.gd.
 func _brick_types() -> void:
-	var test := Level.load_file("res://data/test_level.txt")
-	_check(test.errors.is_empty() and test.types.values().size() == 4, "test level: %s" % [test.errors])
 	var sim := _typed(["ts" + ".".repeat(24)])
 	_check(sim.total_bricks == 1, "solid bricks must not count")
 	sim.hit_brick(Vector2i(0, 0))
-	_check(sim.left == 1 and sim.cracked.size() == 1, "tough brick should crack first")
+	_check(sim.left == 1 and _cracked(sim) == 1, "tough brick should crack first")
 	sim.hit_brick(Vector2i(1, 0))
 	_check(sim.bricks.size() == 2, "solid brick broke")
 	sim.hit_brick(Vector2i(0, 0))
@@ -476,8 +479,12 @@ func _brick_types() -> void:
 	_check(sim.finished, "level should end with only solid bricks left")
 	sim = _typed(["aaaaaa" + ".".repeat(20), "aeteas" + ".".repeat(20), "aaaaaa" + ".".repeat(20)])
 	sim.hit_brick(Vector2i(1, 1))
+	for i in 20:
+		sim.step(1.0 / 60.0, 0.0)
 	_check(sim.bricks.size() == 9 and not sim.bricks.has(Vector2i(2, 1)), "explosion left %d bricks" % sim.bricks.size())
 	sim.hit_brick(Vector2i(3, 1))
+	for i in 20:
+		sim.step(1.0 / 60.0, 0.0)
 	_check(sim.bricks.keys().all(func(c: Vector2i) -> bool: return c.x == 5), "second explosion")
 	# One ball contact on a tough brick is one hit.
 	for x in range(20, 620, 13):
@@ -485,7 +492,7 @@ func _brick_types() -> void:
 		var b := _throw(sim, Vector2(x, 70), Vector2(0.4, -1))
 		for i in 60:
 			sim.step(1.0 / 120.0, 0.0)
-		_check(sim.left == 26 and sim.cracked.size() == 1, "double hit at x=%d" % x)
+		_check(sim.left == 26 and _cracked(sim) == 1, "double hit at x=%d" % x)
 		_check(b.dir.y > 0.0, "ball did not bounce at x=%d" % x)
 	# A piercing ball goes through, but not through solid bricks.
 	sim = _typed(["s".repeat(26), "t".repeat(26), "a".repeat(26)])
@@ -536,7 +543,7 @@ func _items() -> void:
 	b = _throw(sim, Vector2(330, 320), Vector2.DOWN)
 	for i in 20:
 		sim.step(1.0 / 60.0, 0.0)
-	_check(b.stuck and is_equal_approx(b.stick_offset, 10.0), "ball did not stick")
+	_check(b.stuck and is_equal_approx(b.stick_at * sim.paddle_reach(), 10.0), "ball did not stick")
 	sim.primary()
 	_check(not b.stuck and b.dir.x > 0.0, "sticky ball was not released")
 	sim.drop("life", Vector2(320, 325))

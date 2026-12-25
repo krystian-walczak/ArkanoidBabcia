@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bbth27j03mja8"
-path="res://.godot/imported/explode.wav-cb0136e47d487cee4af4df7a0f4a65d8.sample"
+uid="uid://dnsef8m4e2054"
+path="res://.godot/imported/m_honey.wav-8077ea5931d1c10b52e93694af0f12ea.sample"
 
 [deps]
 
-source_file="res://assets/sounds/explode.wav"
-dest_files=["res://.godot/imported/explode.wav-cb0136e47d487cee4af4df7a0f4a65d8.sample"]
+source_file="res://assets/sounds/m_honey.wav"
+dest_files=["res://.godot/imported/m_honey.wav-8077ea5931d1c10b52e93694af0f12ea.sample"]
 
 [params]
 

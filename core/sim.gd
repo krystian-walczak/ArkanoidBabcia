@@ -5,7 +5,8 @@ extends RefCounted
 ## at the paddle (and in the rare loop nudge). That rules out near-horizontal flight.
 
 enum Ev { WALL, PADDLE, BRICK, LAUNCH, BALL_LOST, WON, LEVEL_LOST,
-	CRACK, SOLID, EXPLODE, CAUGHT, WARNING, LASER, FLOOR, HELP }
+	CRACK, SOLID, CAUGHT, WARNING, LASER, FLOOR, HELP,
+	EFFECT, MELT, HONEY, CHAIN, CHAIN_END }
 
 const LEFT := 8.0
 const RIGHT := 632.0
@@ -30,6 +31,20 @@ class Ball:
 	var stick_at := 0.0
 	var idle := 0.0
 	var nudges := 0
+	## Speed factor from the last ice, sand or gummy block. A new one replaces the old one.
+	var boost := 1.0
+	var boost_left := 0.0
+	## Seconds until honey lets go.
+	var held := 0.0
+
+
+class Block:
+	var id := "classic"
+	var color := Color.WHITE
+	## Hits left.
+	var hits := 1
+	## Wood on fire or a lit fuse.
+	var burning := false
 
 
 class Capsule:
@@ -43,10 +58,8 @@ var difficulty := 0
 var level_index := 0
 var paddle_x := 320.0
 var balls: Array[Ball] = []
-## Palette character of each remaining brick.
-var bricks: Dictionary[Vector2i, String] = {}
-## Hits left for two-hit bricks that are already cracked.
-var cracked: Dictionary[Vector2i, bool] = {}
+var bricks: Dictionary[Vector2i, Block] = {}
+var reactions := Reactions.new()
 var capsules: Array[Capsule] = []
 var shots: Array[Vector2] = []
 ## Seconds left for each active timed effect.
@@ -59,6 +72,8 @@ var score := 0
 var lives := 0
 var finished := false
 var god_mode := false
+## The debug sandbox never ends and never loses a ball.
+var sandbox := false
 ## Filled by step(): dictionaries with "type", "pos" and sometimes "cell", "key" or "id".
 var events: Array[Dictionary] = []
 ## Movement the slippery paddle still has to make.
@@ -78,14 +93,13 @@ func start(p_level: Level, p_tuning: Tuning, p_difficulty: int, rng_seed: int = 
 	difficulty = p_difficulty
 	_rng.seed = rng_seed
 	bricks.clear()
-	cracked.clear()
+	reactions = Reactions.new()
 	left = 0
 	for y in level.rows.size():
 		for x in level.rows[y].length():
 			var key := level.rows[y][x]
 			if key != ".":
-				bricks[Vector2i(x, y)] = key
-				left += int(_type(key) != "solid")
+				place(Vector2i(x, y), level.material(key), level.colors.get(key, Color.WHITE))
 	total_bricks = left
 	score = p_score
 	lives = tuning.lives(difficulty)
@@ -103,8 +117,22 @@ func start(p_level: Level, p_tuning: Tuning, p_difficulty: int, rng_seed: int = 
 	_serve()
 
 
-func _type(key: String) -> String:
-	return level.types.get(key, "normal")
+## Puts a new block into a cell, replacing any old one.
+func place(cell: Vector2i, id: String, color: Color) -> void:
+	take(cell)
+	var block := Block.new()
+	block.id = id
+	block.color = Materials.color_for(id, color)
+	block.hits = Materials.hits(id)
+	bricks[cell] = block
+	left += int(not Materials.is_solid(id))
+
+
+## Removes a block without any effect, points or drop.
+func take(cell: Vector2i) -> void:
+	if bricks.has(cell):
+		left -= int(not Materials.is_solid(bricks[cell].id))
+		bricks.erase(cell)
 
 
 func paddle_width() -> float:
@@ -116,12 +144,16 @@ func paddle_width() -> float:
 	return tuning.paddle_width(difficulty) * clampf(factor, tuning.min_width_factor, tuning.max_width_factor)
 
 
-func ball_speed() -> float:
+## Without a ball: the speed of a ball that no block has changed.
+func ball_speed(b: Ball = null) -> float:
 	var factor := 1.0
 	if effects.has("slow"):
 		factor = tuning.slow_factor
 	elif effects.has("fast"):
 		factor = tuning.fast_factor
+	if b and b.boost_left > 0.0:
+		# Fades back smoothly.
+		factor *= lerpf(1.0, b.boost, clampf(b.boost_left / tuning.block_speed_time, 0.0, 1.0))
 	return tuning.ball_speed(difficulty) * tuning.level_speed(level_index) * clampf(factor, tuning.min_speed_factor, tuning.max_speed_factor)
 
 
@@ -154,7 +186,7 @@ static func cell_rect(cell: Vector2i) -> Rect2:
 func destructible_cells() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	for cell in bricks:
-		if _type(bricks[cell]) != "solid":
+		if not Materials.is_solid(bricks[cell].id):
 			cells.append(cell)
 	return cells
 
@@ -198,7 +230,11 @@ func step(dt: float, paddle_delta: float) -> void:
 	var to := clampf(from + _controlled(paddle_delta, dt), LEFT + half, RIGHT - half)
 	if to == LEFT + half or to == RIGHT - half:
 		pending_slide = 0.0
-	var steps := maxi(1, ceili(ball_speed() * dt / MAX_SUBSTEP))
+	reactions.advance(self, dt)
+	var fastest := ball_speed()
+	for b in balls:
+		fastest = maxf(fastest, ball_speed(b))
+	var steps := maxi(1, ceili(fastest * dt / MAX_SUBSTEP))
 	for i in steps:
 		var paddle_from := lerpf(from, to, float(i) / steps)
 		paddle_x = lerpf(from, to, float(i + 1) / steps)
@@ -207,7 +243,7 @@ func step(dt: float, paddle_delta: float) -> void:
 				_hold(b)
 			else:
 				_move_ball(b, dt / steps, paddle_from)
-		if left <= 0:
+		if _all_done():
 			win()
 		if finished:
 			break
@@ -218,8 +254,13 @@ func step(dt: float, paddle_delta: float) -> void:
 	if not finished:
 		_move_shots(dt)
 		_move_capsules(dt)
-		if left <= 0:
+		if _all_done():
 			win()
+
+
+## A chain that destroyed the last block may finish first.
+func _all_done() -> bool:
+	return left <= 0 and not reactions.busy() and not sandbox
 
 
 ## Reversed controls flip the relative movement, so the paddle never jumps.
@@ -237,6 +278,7 @@ func _controlled(delta: float, dt: float) -> float:
 func win() -> void:
 	if not finished:
 		bricks.clear()
+		reactions.clear()
 		left = 0
 		finished = true
 		capsules.clear()
@@ -278,42 +320,82 @@ func drop(id: String, pos: Vector2) -> void:
 	capsules.append(c)
 
 
-## Damages a brick. A strong hit breaks two-hit bricks at once.
+## A hit by the ball, the laser or the help. A strong hit destroys the block at once.
 func hit_brick(cell: Vector2i, strong: bool = false) -> void:
-	var type := _type(bricks[cell])
-	var pos := cell_rect(cell).get_center()
-	if type == "solid":
-		_emit(Ev.SOLID, pos)
+	damage(cell, Reactions.ALL_HITS if strong else 1, null, reactions.clock)
+
+
+## The only way blocks lose hits. chain is null for a direct hit.
+func damage(cell: Vector2i, hits: int, chain: Reactions.Chain, at: float) -> void:
+	var block := bricks[cell]
+	if Materials.is_solid(block.id):
+		if chain == null:
+			events.append({"type": Ev.SOLID, "pos": cell_rect(cell).get_center(), "cell": cell, "block": block})
 		return
 	_quiet = 0.0
-	if type == "tough" and not strong and not cracked.has(cell):
-		cracked[cell] = true
-		events.append({"type": Ev.CRACK, "pos": pos, "cell": cell})
-		return
-	var queue: Array[Vector2i] = [cell]
-	while not queue.is_empty():
-		var c: Vector2i = queue.pop_back()
-		if not bricks.has(c) or _type(bricks[c]) == "solid":
-			continue
-		var explosive := _type(bricks[c]) == "explosive"
-		_break(c)
-		if explosive:
-			_emit(Ev.EXPLODE, cell_rect(c).get_center())
-			for y in range(-1, 2):
-				for x in range(-1, 2):
-					queue.append(c + Vector2i(x, y))
+	block.hits -= hits
+	if block.hits > 0:
+		events.append({"type": Ev.CRACK, "pos": cell_rect(cell).get_center(), "cell": cell, "block": block, "step": chain.length if chain else 0})
+	else:
+		remove(cell, chain)
+	# A bell rings with every hit, everything else reacts when it breaks.
+	if Materials.has(block.id, "effect") and (block.hits <= 0 or block.id == "bell"):
+		reactions.activate(self, chain, cell, block, at)
 
 
-func _break(cell: Vector2i) -> void:
-	var key := bricks[cell]
+## Destroys a block: points, power-up and debris, but no reaction of its own.
+func remove(cell: Vector2i, chain: Reactions.Chain) -> void:
+	var block := bricks[cell]
 	var pos := cell_rect(cell).get_center()
 	bricks.erase(cell)
-	cracked.erase(cell)
 	left -= 1
-	score += roundi(tuning.brick_points * (tuning.fewer_points_factor if effects.has("fewer") else 1.0))
-	events.append({"type": Ev.BRICK, "pos": pos, "cell": cell, "key": key})
-	if capsules.size() < tuning.max_falling and _rng.randf() < tuning.drop_chance:
-		drop(PowerUps.pick(_rng, _rng.randf() < tuning.bad_share(difficulty, level_index)), pos)
+	_quiet = 0.0
+	if chain:
+		chain.destroyed += 1
+	add_points(tuning.brick_points + roundi(Materials.value(block.id, "bonus", tuning, 0.0)))
+	events.append({"type": Ev.BRICK, "pos": pos, "cell": cell, "block": block, "step": chain.length if chain else 0})
+	var promised: String = Materials.TABLE[block.id].get("drop", "")
+	if promised == "" and (capsules.size() >= tuning.max_falling or _rng.randf() >= tuning.drop_chance):
+		return
+	if chain and chain.drops >= tuning.max_drops_per_chain:
+		if promised != "":
+			add_points(tuning.points_instead_of_drop)
+		return
+	if chain:
+		chain.drops += 1
+	var bad_share := tuning.bad_share(difficulty, level_index)
+	if promised != "":
+		bad_share = tuning.gift_bad_share if promised == "any" else 0.0
+	drop(PowerUps.pick(_rng, _rng.randf() < bad_share), pos)
+
+
+func add_points(points: int) -> void:
+	score += roundi(points * (tuning.fewer_points_factor if effects.has("fewer") else 1.0))
+
+
+## Ice that melts keeps its place but becomes another material.
+func transform(cell: Vector2i, id: String) -> void:
+	var block := bricks[cell]
+	block.id = id
+	block.color = Materials.color_for(id, block.color)
+	block.hits = Materials.hits(id)
+	events.append({"type": Ev.MELT, "pos": cell_rect(cell).get_center(), "cell": cell, "block": block})
+
+
+## Something to show: blast, rocket, spark, splash, flame, ring, steam or arc.
+func effect(kind: String, from: Vector2, to: Vector2, chain: Reactions.Chain, radius: float) -> void:
+	events.append({"type": Ev.EFFECT, "pos": from, "to": to, "kind": kind, "step": chain.length, "radius": radius})
+
+
+func chain_grew(chain: Reactions.Chain, cell: Vector2i) -> void:
+	_quiet = 0.0
+	if chain.length > 1:
+		add_points(tuning.chain_points * mini(chain.length - 1, 20))
+	events.append({"type": Ev.CHAIN, "pos": cell_rect(cell).get_center(), "length": chain.length})
+
+
+func chain_ended(chain: Reactions.Chain) -> void:
+	events.append({"type": Ev.CHAIN_END, "pos": Vector2(320, 180), "length": chain.length, "destroyed": chain.destroyed})
 
 
 func _emit(type: Ev, pos: Vector2) -> void:
@@ -395,7 +477,7 @@ func _remove_lost_balls() -> void:
 			continue
 		if b.pos.y - r <= BOTTOM:
 			continue
-		if god_mode:
+		if god_mode or sandbox or left <= 0:
 			b.pos.y = PADDLE_Y - r
 			b.dir.y = -absf(b.dir.y)
 			continue
@@ -471,10 +553,17 @@ func _paddle_contact(b: Ball, distance: float, paddle_from: float, paddle_slope:
 
 func _move_ball(b: Ball, dt: float, paddle_from: float) -> void:
 	var r := ball_radius()
+	if b.held > 0.0:
+		b.held -= dt
+		if b.held > 0.0:
+			return
+		dt = -b.held
+		b.held = 0.0
 	b.idle += dt
 	if b.idle > tuning.loop_nudge_after:
 		_nudge(b)
-	var full := ball_speed() * dt
+	var full := ball_speed(b) * dt
+	b.boost_left = maxf(b.boost_left - dt, 0.0)
 	var distance := full
 	var paddle_slope := (paddle_x - paddle_from) / maxf(full, 0.0001)
 	# A few contacts can happen in one sub-step, for example in a corner.
@@ -541,13 +630,24 @@ func _move_ball(b: Ball, dt: float, paddle_from: float) -> void:
 			b.dir = _reflect(b.dir, normal)
 			_emit(Ev.WALL, b.pos)
 			continue
-		var solid := _type(bricks[hit_cell]) == "solid"
+		var id := bricks[hit_cell].id
+		var solid := Materials.is_solid(id)
 		var pierce := effects.has("pierce")
-		if solid or not pierce:
+		if solid or not (pierce or Materials.has(id, "through")):
 			b.dir = _reflect(b.dir, normal)
 		if not solid:
 			b.idle = 0.0
 		hit_brick(hit_cell, pierce)
+		if pierce:
+			continue
+		if Materials.has(id, "speed"):
+			b.boost = Materials.value(id, "speed", tuning, 1.0)
+			b.boost_left = tuning.block_speed_time
+		if Materials.has(id, "hold"):
+			# The honey is already gone, so nothing can trap the ball. It just waits in the air.
+			b.held = Materials.value(id, "hold", tuning, 0.0)
+			_emit(Ev.HONEY, b.pos)
+			return
 
 
 ## Flips the components that point into the surface, the dominant axis first.

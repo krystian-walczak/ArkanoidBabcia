@@ -23,52 +23,6 @@ const ICONS: Dictionary[String, Array] = {
 	"reversed": ["..#......", ".##......", "#########", ".##......", "..#...#..", "......##.", "#########", "......##.", "......#.."]}
 
 
-static func brick(color: Color, type: String = "normal", cracked: bool = false) -> ImageTexture:
-	var size := Vector2i(GameSim.CELL)
-	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
-	img.fill(OUTLINE)
-	var light := color.lerp(Color.WHITE, 0.55)
-	var dark := color.lerp(Color("101030"), 0.45)
-	for y in range(1, size.y - 1):
-		for x in range(1, size.x - 1):
-			var c := color
-			if y == 1 or x == 1:
-				c = light
-			elif y == size.y - 2 or x == size.x - 2:
-				c = dark
-			elif y >= 7 and (x + y) % 2 == 0:
-				c = color.lerp(dark, 0.5)
-			elif y == 3 and x > 2 and x < 8:
-				c = light
-			match type:
-				"tough":
-					# A second, inner bevel looks like a thicker brick.
-					if y == 3 or x == 4 or x == 5:
-						c = light if y < size.y - 3 and x < size.x - 5 else c
-					if (y == size.y - 4 and x > 4) or (x == size.x - 6 and y > 3):
-						c = dark
-				"solid":
-					var corner := (x == 3 or x == size.x - 4) and (y == 3 or y == size.y - 4)
-					if corner:
-						c = OUTLINE
-					elif (x + y) % 6 < 2 and x > 5 and x < size.x - 6 and y > 2 and y < size.y - 3:
-						c = dark
-				"explosive":
-					var d := Vector2(absf(x - 11.5), absf(y - 5.5))
-					if d.x + d.y * 1.4 < 5.5:
-						c = Color("fff4a8") if d.x + d.y < 3.0 else Color("d02818")
-					elif d.x > 7.0 and (x + y) % 4 < 2:
-						c = OUTLINE
-			img.set_pixel(x, y, c)
-	if cracked:
-		for p: Vector2i in [Vector2i(9, 1), Vector2i(10, 2), Vector2i(9, 3), Vector2i(10, 4), Vector2i(11, 5), Vector2i(12, 5),
-				Vector2i(13, 6), Vector2i(12, 7), Vector2i(13, 8), Vector2i(14, 9), Vector2i(14, 10), Vector2i(14, 5),
-				Vector2i(15, 4), Vector2i(16, 3), Vector2i(17, 3), Vector2i(9, 6), Vector2i(8, 7), Vector2i(7, 7), Vector2i(6, 8)]:
-			img.set_pixel(p.x, p.y, OUTLINE)
-			img.set_pixel(p.x + 1, p.y, OUTLINE)
-	return ImageTexture.create_from_image(img)
-
-
 ## Good capsules are round with a light rim, bad ones are angular with a spiked dark rim.
 static func capsule(id: String) -> ImageTexture:
 	var good := PowerUps.GOOD.has(id)

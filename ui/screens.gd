@@ -6,6 +6,7 @@ signal chosen(action: String)
 signal photo_chosen(position: int)
 
 const PER_PAGE := 6
+const BLOCKS_PER_PAGE := 6
 
 const TEXT := Color("fff8e8")
 const INK := Color("0a0a18")
@@ -91,11 +92,13 @@ func open(kind: String, data: Dictionary = {}) -> void:
 	match kind:
 		"menu":
 			_card("Arkanoid Babci", 110, "", [["Graj dalej" if data.get("started", false) else "Graj", "play"],
-				["Poziom trudności: %s" % data.get("difficulty", ""), "difficulty"], ["Album ze zdjęciami", "album"], ["Ustawienia", "settings"], ["Koniec", "quit"]])
+				["Poziom trudności: %s" % data.get("difficulty", ""), "difficulty"], ["Album ze zdjęciami", "album"], ["Klocki", "blocks"], ["Ustawienia", "settings"], ["Koniec", "quit"]])
 		"album":
 			_album()
 		"settings":
 			_settings()
+		"blocks":
+			_blocks()
 		"difficulty":
 			_card("Poziom trudności", 84, "", [["Łatwy", "easy"], ["Normalny", "normal"], ["Trudny", "hard"]])
 		"pause":
@@ -118,7 +121,7 @@ func _card(title: String, title_size: int, message: String, buttons: Array) -> V
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", _px(28))
+	box.add_theme_constant_override("separation", _px(20 if _kind == "menu" else 28))
 	panel.add_child(box)
 	var heading := _label(title, title_size, Color("ffd23f"))
 	if _kind == "menu":
@@ -258,6 +261,73 @@ func _album() -> void:
 	row.add_child(_bar_button("Menu główne", "menu", 560, 54))
 	if pages > 1:
 		row.add_child(_bar_button("Dalej >", "album_forward", 380, 50))
+
+
+## New materials before a level, or all the discovered ones from the menu.
+func _blocks() -> void:
+	var intro: bool = _data.get("intro", false)
+	var back := ColorRect.new()
+	back.color = Color(0.08, 0.1, 0.2, 0.94)
+	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_content.add_child(back)
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", _px(36))
+	_content.add_child(box)
+	var ids: Array = _data.get("ids", [])
+	var title := "Klocki"
+	if intro:
+		title = "Nowy klocek!" if ids.size() == 1 else "Nowe klocki!"
+	box.add_child(_label(title, 84, Color("ffd23f")))
+	if ids.is_empty():
+		box.add_child(_label("Zagraj, aby poznać pierwsze klocki.", 56, TEXT))
+	var grid := GridContainer.new()
+	grid.columns = 1 if ids.size() < 3 else 2
+	grid.size_flags_horizontal = SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", _px(34))
+	grid.add_theme_constant_override("v_separation", _px(28))
+	box.add_child(grid)
+	for id: String in ids:
+		grid.add_child(_block_card(id))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", _px(30))
+	box.add_child(row)
+	var pages: int = _data.get("pages", 1)
+	if pages > 1:
+		row.add_child(_bar_button("< Wstecz", "blocks_back", 380, 50))
+	row.add_child(_bar_button("Zaczynamy!" if intro else "Menu główne", "begin" if intro else "menu", 560, 54))
+	if pages > 1:
+		row.add_child(_bar_button("Dalej >", "blocks_forward", 380, 50))
+
+
+func _block_card(id: String) -> Control:
+	var info := Materials.TABLE[id]
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(_px(880), _px(196))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", _px(30))
+	panel.add_child(row)
+	var picture := TextureRect.new()
+	picture.texture = BlockArt.texture(id, Color(info.color as String))
+	picture.texture_filter = TEXTURE_FILTER_NEAREST
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	# A whole multiple of 24x12 keeps the pixels square.
+	picture.custom_minimum_size = Vector2(24, 12) * maxi(2, roundi(9 * ui_scale))
+	picture.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(picture)
+	var texts := VBoxContainer.new()
+	texts.size_flags_horizontal = SIZE_EXPAND_FILL
+	texts.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(texts)
+	for line: Array in [[info.name, 52, Color("ffd23f")], [info.text, 40, TEXT]]:
+		var label := _label(line[0], line[1], line[2])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		texts.add_child(label)
+	return panel
 
 
 func _px(value: float) -> int:

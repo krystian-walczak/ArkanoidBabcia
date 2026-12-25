@@ -16,6 +16,7 @@ func _run() -> void:
 	DirAccess.remove_absolute(SAVE)
 	_main = load("res://game/main.tscn").instantiate()
 	_main.pause_on_focus_loss = false
+	_main.show_intros = false
 	_main.save.path = "user://gm_test_save.json"
 	for file: String in ["user://gm_test_save.json", "user://gm_test_save.json.bak"]:
 		DirAccess.remove_absolute(file)
@@ -77,7 +78,7 @@ func _run() -> void:
 	_check(_main.sim.lives == 6 and _main.sim.effects.has("slippery") == false, "every power-up can be triggered")
 	_main._on_gm_command("test")
 	await _frames(3)
-	_check(_main.testing and _main.sim.level.title == "Test", "brick test level opens")
+	_check(_main.testing and _main.sim.level.title == "Klocki", "brick test level opens")
 	_main._on_gm_command("win")
 	_check(_main.save.level == 1, "the test level does not change the progress")
 	_main._on_chosen("menu")
@@ -107,6 +108,19 @@ func _run() -> void:
 	_check(_main.level_index == 30 and _main.sim.total_bricks > 80, "endless levels start after level 30")
 	_main._on_gm_command("win")
 	_check(_main.save.level == 31, "endless progress is saved")
+	_main.save.known.clear()
+	_main.show_intros = true
+	_main._on_chosen("play")
+	_check(_main.state == 7, "new materials are introduced before the level")
+	await _key(KEY_SPACE)
+	_check(_main.state == 1 and "classic" in _main.save.known, "Space starts the level and the materials are remembered")
+	_main._on_chosen("retry")
+	_check(_main.state == 1, "known materials are not introduced again")
+	_main._on_chosen("menu")
+	_main._on_chosen("blocks")
+	_check(_main.state == 8, "the Klocki page opens")
+	_main._on_chosen("menu")
+	_main.show_intros = false
 	_main.gm_enabled = false
 	_main._on_chosen("next")
 	await _key(KEY_F1)

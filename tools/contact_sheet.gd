@@ -25,7 +25,7 @@ class Sheet:
 			var types := {}
 			for type: String in level.types.values():
 				types[type] = true
-			types.erase("normal")
+			types.erase("classic")
 			draw_string(font, at + Vector2(8, 24), "%d. %s" % [number, level.title], HORIZONTAL_ALIGNMENT_LEFT, -1, 24)
 			draw_string(font, at + Vector2(330, 22), "%d bricks  %s" % [level.destructible_count(), ", ".join(types.keys())],
 				HORIZONTAL_ALIGNMENT_RIGHT, 286, 17, Color("ffd23f"))
@@ -36,7 +36,7 @@ class Sheet:
 					if key == ".":
 						continue
 					if not art.has(key):
-						art[key] = Art.brick(level.colors[key], level.types[key])
+						art[key] = BlockArt.texture(level.material(key), Materials.color_for(level.material(key), level.colors[key]))
 						_art.append(art[key])
 					draw_texture(art[key], at + Vector2(0, 36) + Vector2(x, y) * GameSim.CELL)
 

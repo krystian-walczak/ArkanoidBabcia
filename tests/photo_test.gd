@@ -187,6 +187,7 @@ func _saving() -> void:
 func _open(folder: String) -> Node:
 	var main: Node = load("res://game/main.tscn").instantiate()
 	main.pause_on_focus_loss = false
+	main.show_intros = false
 	main.save.path = _dir.path_join("save.json")
 	main.photo_folder = folder
 	main.pictures_folder = _dir.path_join("scene")
