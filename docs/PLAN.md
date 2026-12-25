@@ -1,6 +1,6 @@
 # Plan
 
-Status: milestone 6 done. Next: milestone 7.
+Status: all milestones done. Waiting for the hand checks at the end of this file.
 
 ## Decisions
 
@@ -75,7 +75,7 @@ Clarity follows the share of destroyed bricks: vague up to 50%, recognisable at 
 4. [x] 30 levels, Game Master level picker, validator, autoplay bot clears each one, contact sheet. STOP.
 5. [x] All reveal effects, photo pipeline, captions, Album, saving, wallpaper, HEIC script.
 6. [x] Endless generator with 1000+ checked levels, visual polish, settings.
-7. [ ] Screenshots at all four resolutions, full test run, README, CZYTAJ.txt, release.
+7. [x] Screenshots at all four resolutions, full test run, README, CZYTAJ.txt, release.
 
 ## Only the user can check
 

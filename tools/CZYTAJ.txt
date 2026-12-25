@@ -1,0 +1,16 @@
+ARKANOID BABCI
+
+Jak zacząć: kliknij dwa razy plik ArkanoidBabcia.
+
+Jak grać:
+  - ruszaj myszką (albo strzałkami), żeby odbijać piłkę,
+  - kliknij, żeby wypuścić piłkę,
+  - klawisz Esc zatrzymuje grę.
+
+Rozbij wszystkie klocki, a zobaczysz całe zdjęcie.
+Gra sama zapisuje postępy.
+
+Jeśli Windows pokaże niebieskie okno z ostrzeżeniem,
+kliknij "Więcej informacji", a potem "Uruchom mimo to".
+
+Miłej zabawy!

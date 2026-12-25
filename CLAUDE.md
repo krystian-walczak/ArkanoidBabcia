@@ -47,7 +47,8 @@ Never shield bricks from below with a wide row of solid ones.
 Run slow checks in parallel: `run_tests.gd -- _test_name ...` runs only those tests, and
 screenshots take one size per process.
 
-Test the .exe from a folder outside the project. `--write-movie` needs an absolute path: a relative
+Test the .exe from a folder outside the project, with `APPDATA` set to a temporary folder so the real save stays
+untouched. `-- --gm --bot` makes it play by itself. `--write-movie` needs an absolute path: a relative
 one crashes the exported game.
 Godot can print errors and still exit with 0, so check output for `SCRIPT ERROR` and `ERROR`.
 
