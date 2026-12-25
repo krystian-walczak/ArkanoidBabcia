@@ -19,6 +19,9 @@ var save := SaveGame.new()
 ## The level being played. The brick test level is not part of the progress.
 var level_index := 0
 var testing := false
+## Developer sandbox for chain reactions, see game/sandbox.gd.
+var sandboxing := false
+var sandbox := Sandbox.new()
 var library: PhotoLibrary
 ## Tests set these to keep away from the real folders and the real wallpaper.
 var photo_folder := ""
@@ -66,6 +69,7 @@ var _saving := -1
 var _saving_result := {}
 var _message := ""
 var _message_good := true
+var _message_large := false
 var _message_time := 0.0
 
 
@@ -126,6 +130,7 @@ func _build_scene() -> void:
 	viewport.transparent_bg = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport.add_child(view)
+	viewport.add_child(sandbox)
 	add_child(viewport)
 
 	var back := _layer(-1)
@@ -269,9 +274,13 @@ func _make_level() -> Level:
 	return Level.load_file(LEVEL_DIR + _levels[level_index % _levels.size()])
 
 
-func start_level() -> void:
-	sim.start(_make_level(), tuning, gm.difficulty, randi(), save.score,
-		0 if testing else level_index)
+func start_level(in_sandbox: bool = false) -> void:
+	sandboxing = in_sandbox
+	sandbox.visible = in_sandbox
+	sandbox.sim = sim
+	var level := Level.new() if in_sandbox else _make_level()
+	sim.start(level, tuning, gm.difficulty, randi(), save.score, 0 if testing else level_index)
+	sim.sandbox = in_sandbox
 	_message_time = 0.0
 	confetti.clear()
 	view.show_sim(sim)
@@ -336,7 +345,7 @@ func _praise() -> String:
 
 
 func _update_mouse() -> void:
-	var play := state == State.PLAYING and not gm.visible
+	var play := state == State.PLAYING and not gm.visible and not sandboxing
 	var wanted := Input.MOUSE_MODE_CAPTURED if play else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != wanted:
 		Input.mouse_mode = wanted
@@ -350,6 +359,11 @@ func _notification(what: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if sandboxing and state == State.PLAYING and not gm.visible:
+		var at := (get_viewport().get_mouse_position() if not event is InputEventMouse else (event as InputEventMouse).position)
+		if sandbox.handle(event, (at - _game_rect.position) * GAME_SIZE.x / _game_rect.size.x):
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventMouseMotion:
 		if state == State.PLAYING and not gm.visible:
 			_mouse_move += (event as InputEventMouseMotion).relative.x
@@ -372,6 +386,8 @@ func _input(event: InputEvent) -> void:
 					_on_gm_command("restart")
 				KEY_F6:
 					_on_gm_command("bounces")
+				KEY_F7:
+					_on_gm_command("sandbox")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -447,7 +463,7 @@ func _play(dt: float) -> void:
 	else:
 		move = _mouse_move * tuning.mouse_sensitivity * GAME_SIZE.x / _game_rect.size.x + _keyboard_move(dt)
 		# Holding the button keeps firing, which is easier than fast clicking.
-		if Input.is_action_pressed("primary") and not sim.has_stuck_ball():
+		if Input.is_action_pressed("primary") and not sim.has_stuck_ball() and not sandboxing:
 			sim.fire()
 	_mouse_move = 0.0
 	_message_time -= dt
@@ -480,13 +496,28 @@ func _handle_events() -> void:
 				sfx.play("launch")
 			GameSim.Ev.BRICK:
 				sfx.play_block(e.block.id, e.step, false)
-				view.brick_broken(e.cell, e.block)
+				view.brick_broken(e.cell, e.block, e.step > 0)
 			GameSim.Ev.CRACK:
 				sfx.play_block(e.block.id, e.step, true)
 				view.brick_cracked(e.cell, e.block)
 			GameSim.Ev.SOLID:
 				sfx.play_block(e.block.id, 0, false)
 				view.debris(e.cell, e.block, 0.6)
+			GameSim.Ev.EFFECT:
+				view.reaction(e)
+				if e.kind == "steam":
+					sfx.play("steam", true)
+			GameSim.Ev.MELT:
+				sfx.play_block("ice", 1, false)
+				view.brick_cracked(e.cell, e.block)
+			GameSim.Ev.HONEY:
+				sfx.play("m_honey")
+			GameSim.Ev.CHAIN:
+				if e.length >= tuning.chain_label_from:
+					_show_message("Wielka reakcja!" if e.length >= tuning.big_chain_from else "Reakcja x%d!" % e.length, true, true)
+			GameSim.Ev.CHAIN_END:
+				if e.length >= tuning.chain_label_from:
+					sfx.play("combo", false, 1.12 if e.length >= tuning.big_chain_from else 1.0)
 			GameSim.Ev.LASER:
 				sfx.play("laser", true)
 			GameSim.Ev.FLOOR:
@@ -514,7 +545,8 @@ func _handle_events() -> void:
 				confetti.burst(tuning.confetti_pieces)
 
 
-func _show_message(text: String, good: bool) -> void:
+func _show_message(text: String, good: bool, large: bool = false) -> void:
+	_message_large = large
 	_message = text
 	_message_good = good
 	_message_time = MESSAGE_TIME
@@ -523,7 +555,7 @@ func _show_message(text: String, good: bool) -> void:
 func _update_photo(dt: float) -> void:
 	var won := state == State.WINNING or state == State.REWARD or state == State.ALBUM
 	var blend := 1.0 - exp(-tuning.reveal_smoothing * dt)
-	_clarity = lerpf(_clarity, 1.0 if won else tuning.clarity(sim.progress()), blend)
+	_clarity = lerpf(_clarity, 1.0 if won else tuning.clarity(0.0 if sandboxing else sim.progress()), blend)
 	_brightness = lerpf(_brightness, 1.0 if won else tuning.photo_brightness, blend)
 	if state == State.REWARD or state == State.ALBUM:
 		_clarity = 1.0
@@ -541,7 +573,7 @@ func _update_photo(dt: float) -> void:
 func _update_hud() -> void:
 	var playing := state == State.PLAYING or state == State.PAUSED
 	var hint := ""
-	if state == State.PLAYING and sim.has_stuck_ball():
+	if state == State.PLAYING and sim.has_stuck_ball() and not sandboxing:
 		hint = "Kliknij, aby wypuścić piłkę"
 	screens.set_hud(playing, "Test" if testing else "Poziom %d" % (level_index + 1), sim.score, hint)
 	if not playing:
@@ -550,8 +582,8 @@ func _update_hud() -> void:
 		screens.set_message("↔ Odwrócone sterowanie! %d" % ceili(sim.effects.reversed), false)
 	else:
 		# The name of the picture is shown until the first launch.
-		var title := sim.level.title if state == State.PLAYING and sim.has_stuck_ball() and sim.left == sim.total_bricks else ""
-		screens.set_message(_message if _message_time > 0.0 else title, _message_good or _message_time <= 0.0)
+		var title := sim.level.title if not sandboxing and state == State.PLAYING and sim.has_stuck_ball() and sim.left == sim.total_bricks else ""
+		screens.set_message(_message if _message_time > 0.0 else title, _message_good or _message_time <= 0.0, _message_large and _message_time > 0.0)
 	if gm.visible:
 		var angle := 0.0
 		if not sim.balls.is_empty():
@@ -735,6 +767,11 @@ func _on_gm_command(id: String) -> void:
 			# Not saved until the next real save.
 			save.known = Materials.all()
 			_set_state(State.BLOCKS)
+		"sandbox":
+			testing = true
+			start_level(true)
+			gm.visible = false
+			_set_state(State.PLAYING)
 		"test":
 			testing = true
 			start_level()

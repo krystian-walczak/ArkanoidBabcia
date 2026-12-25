@@ -104,6 +104,7 @@ func start(p_level: Level, p_tuning: Tuning, p_difficulty: int, rng_seed: int = 
 	score = p_score
 	lives = tuning.lives(difficulty)
 	finished = false
+	sandbox = false
 	paddle_x = 320.0
 	capsules.clear()
 	shots.clear()
@@ -416,6 +417,8 @@ func _tick_effects(dt: float) -> void:
 
 ## With few bricks left and no hit for a while: first a laser capsule, then a brick breaks.
 func _help_out(dt: float) -> void:
+	if sandbox:
+		return
 	_quiet += dt
 	if left > tuning.help_when_left or left == 0 or _quiet < tuning.help_after:
 		return

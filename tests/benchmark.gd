@@ -1,5 +1,6 @@
 extends SceneTree
 ## Measures the frame rate at 1920x1080 with V-Sync off while the bot plays.
+## With "-- chains": full grids of reactive blocks going off again and again, nine balls in play.
 
 
 func _initialize() -> void:
@@ -16,12 +17,24 @@ func _run() -> void:
 	root.add_child(main)
 	root.size = Vector2i(1920, 1080)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	main._on_chosen("play")
+	var chains := "chains" in OS.get_cmdline_user_args()
+	if chains:
+		main._on_gm_command("sandbox")
+	else:
+		main._on_chosen("play")
 	main.gm.set_bot(true)
 	await create_timer(1.0).timeout
 	var times: Array[float] = []
 	var last := Time.get_ticks_usec()
+	var grid := 0
 	while times.size() < 100000 and main.state == 1:
+		if chains and not main.sim.reactions.busy():
+			main.sandbox.fill_random(grid, [["explosive"], ["electric", "water"], ["fire", "wood", "ice"], Materials.all()][grid % 4] as Array)
+			main.sim.apply("multi")
+			main.sandbox.hit(Vector2i(13, 7))
+			main.sandbox.hit(Vector2i(4, 3))
+			grid += 1
+			last = Time.get_ticks_usec()
 		await process_frame
 		var now := Time.get_ticks_usec()
 		times.append((now - last) / 1000.0)

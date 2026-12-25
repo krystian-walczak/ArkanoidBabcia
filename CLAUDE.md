@@ -31,6 +31,9 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
     $godot = "C:\Apps\Godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe"
     & $godot --headless --path . --import                                  # after adding assets or a class_name
     & $godot --headless --path . --script res://tests/run_tests.gd        # simulation and data tests, exit code 0 = pass
+    & $godot --headless --path . --script res://tests/paddle_test.gd     # paddle audit
+    & $godot --headless --path . --script res://tests/material_test.gd   # materials and reactions
+    & $godot --path . --script res://tests/block_screens.gd -- C:/some/folder 1920x1080   # materials, cards, chains
     & $godot --headless --path . --script res://tests/gm_test.gd          # real scene, keys, mouse, Game Master
     & $godot --headless --path . --script res://tools/make_dev_photos.gd   # fill dev_photos/ (not in Git)
     & $godot --headless --path . --script res://tests/photo_test.gd       # photos, saving, Album; needs a build first
@@ -62,7 +65,7 @@ Godot can print errors and still exit with 0, so check output for `SCRIPT ERROR`
 - `ui/`: menus, HUD, reward screen, Album. `photos/`: loading, EXIF, reveal shaders, saving.
 - `core/generator.gd`: endless levels after level 30, seeded by the level number.
 - `core/powerups.gd`: power-up list, drop weights and labels. `core/save_game.gd`: autosave with backup.
-- `data/`: `levels/*.txt` (a palette colour can be followed by tough, solid or explosive), `test_level.txt` and `tuning.cfg` (values saved from Game Master mode).
+- `data/`: `levels/*.txt` (a palette colour can be followed by a material), `test_level.txt` and `tuning.cfg` (values saved from Game Master mode).
 - `core/tuning.gd`: every tuning value with its default and range.
 - `tools/`: sound generator, placeholder photos, contact sheet, HEIC converter, wallpaper helper.
 - `tests/`: headless tests and the autoplay bot.
@@ -72,14 +75,25 @@ scale with nearest filtering, native-resolution UI.
 
 ## Game Master mode
 
-Developer panel (F1) with live sliders, bot, and shortcuts F2-F5. Always on when run from Godot.
+Developer panel (F1) with live sliders, bot, and shortcuts F2-F7. Always on when run from Godot.
 In the exported game it needs a file named `gamemaster.txt` beside the .exe, or `-- --gm`.
 Save writes `data/tuning.cfg` in development, or `tuning.cfg` beside the .exe, which overrides it.
 Every new feature adds its tuning values and a way to trigger it here. Never ship `gamemaster.txt`.
-Tests that open the real scene must set `main.save.path` first, or they overwrite the player's save.
+Tests that open the real scene must set `main.save.path` and `main.show_intros = false` first, or they overwrite the player's save.
 
 Tests that open the real scene also set `main.pictures_folder` and `main.wallpaper_arguments = ["--check"]`,
 so they never touch the real Pictures folder or wallpaper.
+
+## Materials and reactions
+
+- `core/materials.gd`: one row for each block material. A new one needs a row, a drawing in `game/block_art.gd`, a
+  sound `m_<id>` in `tools/make_sounds.gd` and a debris kind. `docs/blocks.png` comes from `tools/block_sheet.gd`.
+- `core/reactions.gd`: table "trigger > material: result" plus one queue with its own clock. Add rules to the table,
+  not special cases. A block activates once per chain, so every chain ends.
+- All damage goes through `GameSim.damage()` and `remove()`. Reactions never touch the ball, paddle or lives.
+- Level files: `x = #e8384f glass`, or just `x = wood` for materials with a fixed colour.
+- Every material must stay recognisable without colour. No full-screen flashes or strobing.
+- F7 opens the sandbox: place blocks with the mouse, right click sets them off.
 
 ## Paddle bounce
 

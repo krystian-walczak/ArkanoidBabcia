@@ -37,6 +37,29 @@ static func texture(id: String, color: Color, damage: int = 0, frame: int = 0) -
 	return _made[key]
 
 
+## Animation pictures. The bell has three positions: left, middle and right.
+static func frames(id: String) -> Array:
+	return [-1, 0, 1] if id == "bell" else range(int(Materials.TABLE[id].get("frames", 1)))
+
+
+static func prepare(blocks: Array) -> void:
+	var seen := {}
+	for block: GameSim.Block in blocks:
+		if not seen.has([block.id, block.color]):
+			seen[[block.id, block.color]] = true
+			_prepare(block.id, block.color)
+	if blocks.any(func(b: GameSim.Block) -> bool: return b.id == "ice"):
+		_prepare("water", Color(Materials.TABLE.water.color as String))
+	for frame in 3:
+		texture("burning", Color.ORANGE, 0, frame)
+
+
+static func _prepare(id: String, color: Color) -> void:
+	for damage in Materials.hits(id):
+		for frame: int in frames(id):
+			texture(id, color, damage, frame)
+
+
 static func image(id: String, color: Color, damage: int = 0, frame: int = 0) -> Image:
 	var img := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
 	var light := color.lerp(Color.WHITE, 0.55)

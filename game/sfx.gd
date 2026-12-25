@@ -3,7 +3,7 @@ extends Node
 ## Plays the generated sound effects with a slight random pitch.
 
 const IDS: Array[String] = ["paddle", "wall", "launch", "lost", "fail", "click", "win",
-	"good", "bad", "warning", "laser", "life"]
+	"good", "bad", "warning", "laser", "life", "steam", "combo"]
 ## At most this many material sounds may start within BUSY_TIME, or a big chain becomes noise.
 const MAX_AT_ONCE := 4
 const BUSY_TIME := 90

@@ -35,8 +35,43 @@ func _run() -> void:
 	for page in 4:
 		await _shot("b5_page%d" % (page + 1))
 		_main._on_chosen("blocks_forward")
+	# Chains in slow motion: time only moves when _advance() is called.
+	_main.gm.game_speed = 0.0
+	await _chain("c1_bombs", ["ggggggxx.....ccc", "ggggggxxxx..xccc", "bbccccc..xxxx.cc"], Vector2i(8, 1), [0.06, 0.25, 0.3])
+	await _chain("c2_electric", ["...cccc.....sssscc", "..errrrr...ess..cc", "...rrrrr........cc", "...nnnn"], Vector2i(2, 1), [0.13, 0.12, 0.2])
+	await _chain("c3_fire", ["Fwwwwwwx.", "wwiii.bb.f", ".wrrr....F"], Vector2i(0, 0), [0.2, 0.3, 0.45])
+	await _chain("c4_rocket", ["cccc", "cggc", "cccc", "....", ".fB.", "wwww"], Vector2i(1, 4), [0.2, 0.2])
+	_main.sandbox.fill_random(3, Materials.all())
+	_main.sandbox.hit(Vector2i(13, 7))
+	_main._show_message("", true)
+	for i in 4:
+		_main.sandbox.hit(_main.sim.bricks.keys()[40 + i * 50])
+		_advance(0.15)
+		await _shot("c5_full%d" % (i + 1), 0.05)
 	DirAccess.remove_absolute(_main.save.path)
 	quit()
+
+
+const KEYS := {"c": "classic", "w": "wood", "n": "concrete", "s": "steel", "g": "glass", "b": "balloon", "i": "ice",
+	"x": "explosive", "f": "firework", "e": "electric", "r": "water", "F": "fire", "B": "bell"}
+
+
+func _chain(id: String, rows: Array, start: Vector2i, times: Array) -> void:
+	_main._on_gm_command("sandbox")
+	for y in rows.size():
+		for x: int in rows[y].length():
+			if rows[y][x] != ".":
+				_main.sandbox.put(Vector2i(x + 4, y + 3), KEYS[rows[y][x]])
+	_main.sandbox.hit(start + Vector2i(4, 3))
+	for i in times.size():
+		_advance(times[i])
+		await _shot("%s_%d" % [id, i + 1], 0.05)
+
+
+func _advance(seconds: float) -> void:
+	for i in roundi(seconds * 120.0):
+		_main._play(1.0 / 120.0)
+		_main.view.animate(1.0 / 120.0)
 
 
 func _shot(id: String, wait: float = 0.25) -> void:

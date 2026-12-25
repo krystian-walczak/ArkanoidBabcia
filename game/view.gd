@@ -24,14 +24,26 @@ const DEBRIS: Dictionary[String, Array] = {
 ## Animation pictures per second.
 const ANIMATION := {"explosive": 3.0, "electric": 5.0, "water": 4.0, "fire": 7.0, "gold": 3.0, "rainbow": 4.0}
 const WOBBLE_TIME := 0.35
+const MAX_FX := 48
+
+class Look:
+	var id := ""
+	var hits := 0
+	var frames: Array[ImageTexture] = []
+	var speed := 0.0
+
 
 var _time := 0.0
+## The current pictures of each block, looked up again only when it changes.
+var _looks: Dictionary[GameSim.Block, Look] = {}
 ## Blocks hit a moment ago, for the wobble and the swinging bell.
 var _touched: Dictionary[Vector2i, float] = {}
 var _cache: Dictionary[String, ImageTexture] = {}
 var _heart := Art.heart()
 var _particles: Array[Dictionary] = []
 var _flashes: Array[Dictionary] = []
+## Visible steps of chain reactions.
+var _fx: Array[Dictionary] = []
 var _shake := 0.0
 ## Debug overlay: the last paddle contacts with their angles.
 var show_bounces := false
@@ -43,17 +55,23 @@ var _trails: Dictionary[GameSim.Ball, PackedVector2Array] = {}
 func show_sim(p_sim: GameSim) -> void:
 	sim = p_sim
 	_touched.clear()
+	_looks.clear()
+	# Draw everything this level can show now, not in the middle of the game.
+	BlockArt.prepare(sim.bricks.values())
 	_particles.clear()
 	_flashes.clear()
+	_fx.clear()
 	_bounces.clear()
 	_trails.clear()
 	_shake = 0.0
 
 
-func brick_broken(cell: Vector2i, block: GameSim.Block) -> void:
-	_flashes.append({"cell": cell, "time": FLASH_TIME})
+## Flashes are weaker inside a chain: many blocks may break together.
+func brick_broken(cell: Vector2i, block: GameSim.Block, in_chain: bool = false) -> void:
+	_flashes.append({"cell": cell, "time": FLASH_TIME, "strength": 0.35 if in_chain else 1.0})
 	_shake = SHAKE_TIME
 	_touched.erase(cell)
+	_looks.erase(block)
 	debris(cell, block, 1.0)
 
 
@@ -108,11 +126,86 @@ func sparkle(good: bool) -> void:
 			Color("8cf0a8") if good else Color("ff7a5a"), randf_range(0.2, 0.4))
 
 
-func explosion(pos: Vector2) -> void:
-	_shake = SHAKE_TIME * 1.5
-	for i in 14:
+## One step of a chain reaction, see GameSim.effect().
+func reaction(e: Dictionary) -> void:
+	var life := 0.25
+	var amount: float = sim.tuning.particle_amount
+	match e.kind:
+		"blast":
+			_shake = SHAKE_TIME
+			_burst(e.pos, ceili(8 * amount), 150.0, [Color("ffb030"), Color("fff4a8")])
+		"rocket":
+			# It passes one row in each step, exactly when the blocks are hit.
+			life = maxf((e.pos.y - e.to.y) / GameSim.CELL.y * e.radius, 0.1)
+		"flame":
+			life = sim.tuning.chain_step * 1.5 if e.pos != e.to else 0.3
+		"splash":
+			_burst(e.pos, ceili(8 * amount), 100.0, [Color("70c8ff"), Color("d0f0ff")], 420.0)
+		"ring":
+			life = 0.45
+		"steam":
+			life = 0.5
+			for i in ceili(8 * amount):
+				_add_particle(e.pos + Vector2(randf_range(-14, 14), randf_range(-4, 4)), Vector2(randf_range(-18, 18), randf_range(-50, -15)),
+					Color(0.92, 0.96, 1.0, 0.6), randf_range(0.35, 0.6), 4.0, -40.0)
+		"spark":
+			life = 0.18
+	# Very large chains keep only the newest effects.
+	if _fx.size() >= MAX_FX:
+		_fx.remove_at(0)
+	_fx.append({"kind": e.kind, "from": e.pos, "to": e.to, "radius": e.radius, "time": life, "life": life, "seed": randi() % 1000})
+
+
+func _burst(pos: Vector2, count: int, speed: float, colors: Array[Color], gravity: float = 320.0) -> void:
+	for i in count:
 		var a := randf() * TAU
-		_add_particle(pos, Vector2(cos(a), sin(a)) * randf_range(60, 170), Color("ffb030") if i % 2 == 0 else Color("fff4a8"), randf_range(0.2, 0.4))
+		_add_particle(pos, Vector2(cos(a), sin(a)) * randf_range(0.4, 1.0) * speed, colors[i % colors.size()], randf_range(0.2, 0.4), 2.0, gravity)
+
+
+func _draw_reactions() -> void:
+	for f in _fx:
+		var k: float = 1.0 - f.time / f.life
+		var from: Vector2 = f.from
+		var to: Vector2 = f.to
+		var fade := 1.0 - k * k
+		match f.kind:
+			"blast":
+				var radius: float = f.radius * lerpf(0.35, 1.0, sqrt(k))
+				draw_circle(from, radius * (1.0 - k * 0.5), Color(1.0, 0.6, 0.15, 0.45 * fade))
+				draw_arc(from, radius, 0, TAU, 28, Color(1.0, 0.9, 0.5, fade), 2.0)
+			"splash":
+				draw_arc(from, f.radius * lerpf(0.3, 1.0, sqrt(k)), 0, TAU, 28, Color(0.6, 0.88, 1.0, fade * 0.9), 2.0)
+			"ring":
+				for delay: float in [0.0, 0.25]:
+					if k > delay:
+						draw_arc(from, f.radius * (k - delay) / (1.0 - delay), 0, TAU, 28, Color(1.0, 0.85, 0.45, fade), 1.0)
+			"steam":
+				draw_circle(from, f.radius * lerpf(0.3, 0.9, k), Color(0.9, 0.95, 1.0, 0.3 * fade))
+			"spark":
+				for i in 4:
+					var way := Vector2.RIGHT.rotated(TAU * i / 4.0 + f.seed)
+					draw_line(from + way * 3.0, from + way * lerpf(6.0, 12.0, k), Color(1.0, 0.95, 0.4, fade), 1.0)
+			"arc":
+				_draw_lightning(from, to, f.seed, fade)
+			"flame":
+				var at := from.lerp(to, minf(k * 1.4, 1.0)).round()
+				draw_texture(_art("spreading", Art.flame), at - Vector2(5, 7), Color(1, 1, 1, minf(fade * 1.5, 1.0)))
+			"rocket":
+				var at := Vector2(from.x, lerpf(from.y, to.y, k)).round()
+				draw_line(at + Vector2(0, 5), Vector2(from.x, minf(at.y + 40.0, from.y)), Color(1.0, 0.75, 0.3, 0.6), 2.0)
+				draw_texture(_art("rocket", Art.rocket), at - Vector2(5, 6))
+
+
+## A crooked line that keeps its shape, so nothing strobes.
+func _draw_lightning(from: Vector2, to: Vector2, shape: int, strength: float) -> void:
+	var points: PackedVector2Array = [from]
+	var side := (to - from).orthogonal().normalized()
+	var parts := maxi(3, int(from.distance_to(to) / 7.0))
+	for i in range(1, parts):
+		points.append(from.lerp(to, float(i) / parts) + side * float((shape * (i * 7 + 3)) % 9 - 4))
+	points.append(to)
+	draw_polyline(points, Color(0.35, 0.15, 0.7, strength), 4.0)
+	draw_polyline(points, Color(1.0, 0.95, 0.45, strength), 2.0)
 
 
 func animate(dt: float) -> void:
@@ -122,7 +215,7 @@ func animate(dt: float) -> void:
 		_touched[cell] -= dt
 		if _touched[cell] <= 0.0:
 			_touched.erase(cell)
-	for list: Array[Dictionary] in [_particles, _flashes]:
+	for list: Array[Dictionary] in [_particles, _flashes, _fx]:
 		for i in range(list.size() - 1, -1, -1):
 			list[i].time -= dt
 			if list[i].time <= 0.0:
@@ -161,7 +254,8 @@ func _draw() -> void:
 	for cell in sim.bricks:
 		_draw_block(cell, sim.bricks[cell])
 	for f in _flashes:
-		draw_rect(GameSim.cell_rect(f.cell), Color(1, 1, 1, f.time / FLASH_TIME))
+		draw_rect(GameSim.cell_rect(f.cell), Color(1, 1, 1, f.time / FLASH_TIME * f.strength))
+	_draw_reactions()
 	for p in _particles:
 		var at: Vector2 = p.pos.round()
 		draw_rect(Rect2(at, Vector2(p.size, p.size)), p.color)
@@ -190,21 +284,35 @@ func _draw() -> void:
 		_draw_bounces()
 
 
+func _make_look(block: GameSim.Block) -> Look:
+	var look := Look.new()
+	look.id = block.id
+	look.hits = block.hits
+	look.speed = ANIMATION.get(block.id, 0.0)
+	for frame in BlockArt.frames(block.id):
+		look.frames.append(BlockArt.texture(block.id, block.color, Materials.hits(block.id) - block.hits, frame))
+	return look
+
+
 func _draw_block(cell: Vector2i, block: GameSim.Block) -> void:
 	var rect := GameSim.cell_rect(cell)
-	var damage := Materials.hits(block.id) - block.hits
-	var frames: int = Materials.TABLE[block.id].get("frames", 1)
+	var look: Look = _looks.get(block)
+	if look == null or look.hits != block.hits or look.id != block.id:
+		look = _make_look(block)
+		_looks[block] = look
 	var frame := 0
-	if frames > 1:
+	if look.speed > 0.0:
 		# Neighbours are not in step, so a group never blinks as one.
-		frame = posmod(int(_time * ANIMATION[block.id] + cell.x * 0.7 + cell.y * 1.3), frames)
+		frame = posmod(int(_time * look.speed + cell.x * 0.7 + cell.y * 1.3), look.frames.size())
+	elif block.id == "bell":
+		frame = 1
 	if _touched.has(cell):
 		var swing := sin(_touched[cell] * 40.0) * _touched[cell] / WOBBLE_TIME
 		if block.id == "bell":
-			frame = roundi(swing * 1.4)
+			frame = roundi(swing * 1.4) + 1
 		elif block.id == "gummy":
 			rect = rect.grow_individual(swing * 3.0, -swing * 1.5, swing * 3.0, -swing * 1.5)
-	draw_texture_rect(BlockArt.texture(block.id, block.color, damage, frame), rect, false)
+	draw_texture_rect(look.frames[frame], rect, false)
 	if block.burning:
 		draw_texture_rect(BlockArt.texture("burning", Color.ORANGE, 0, int(_time * 9.0) % 3), rect, false)
 

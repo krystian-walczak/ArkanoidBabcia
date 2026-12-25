@@ -1,6 +1,29 @@
 # Plan
 
-Status: all milestones done. Waiting for the hand checks at the end of this file.
+Status: the first brief is done. Gameplay update 1 (`docs/SPEC_UPDATE1.md`) is in progress.
+
+## Gameplay update 1
+
+1. [x] Paddle bounce audit and fix, bounce overlay (F6).
+2. [x] 20 block materials, intro cards, "Klocki" page, block test level, `docs/blocks.png`.
+3. [x] Chain reactions, effects, labels, sandbox (F7). STOP for the user's test.
+4. [ ] Rework the 30 levels and the generator, largest chain of each level, new contact sheet.
+5. [ ] Shrinking arena.
+6. [ ] Robot voice. Ask before installing eSpeak NG.
+7. [ ] Final checks and the gift build.
+
+Decisions:
+
+- Side hits: a ball whose centre is above the paddle's middle is saved and lifted onto the paddle, lower is a miss.
+- A caught ball keeps the angle of the place where it was caught, even if the paddle changes size.
+- The anti-loop nudge follows a fixed pattern instead of a random side.
+- A radius of 30 px reaches 10 neighbours: one to each side, two up and down, four diagonal.
+- One speed effect at a time for each ball. A new one replaces the old one, and it fades back in 1.5 s.
+- Only blocks that react count for "Reakcja x5!". Blocks that are just damaged do not.
+- Fire and water leave materials without a rule alone. Explosions destroy, everything else gives one hit.
+- A bell takes a hit from blocks with at least two left, so it never destroys. Bells set off other bells.
+- Two-hit bricks of the first 30 levels keep their look as the hidden material `tough` until part 4.
+- Chain bonus: 10 points for the second reaction, 20 for the third, and so on up to 200.
 
 ## Decisions
 

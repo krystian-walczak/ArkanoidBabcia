@@ -125,14 +125,28 @@ static func ball(radius: float, piercing: bool = false) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-static func heart() -> ImageTexture:
-	var rows: PackedStringArray = [
-		".kkk...kkk.", "krrrk.krrrk", "krwrrkrrrrk", "krwrrrrrrrk", "krrrrrrrrrk",
-		".krrrrrrrk.", "..krrrrrk..", "...krrrk...", "....krk....", ".....k....."]
-	var colors := {"k": OUTLINE, "r": Color("f03850"), "w": Color("ffc8d0")}
-	var img := Image.create_empty(11, 10, false, Image.FORMAT_RGBA8)
+static func flame() -> ImageTexture:
+	return _picture(["....r.....", "...rr..r..", "..roor.rr.", ".rooorror.", ".royooooor", "royyyoyoor", "royyyyyyor", ".royyyyor.", "..rrrrrr.."],
+		{"r": Color("f04818"), "o": Color("ff9820"), "y": Color("fff080")})
+
+
+static func rocket() -> ImageTexture:
+	return _picture(["....kkk....", "...krrrk...", "..krrrrrk..", "..kwwwwwk..", "..kwbbwwk..", "..kwbbwwk..", ".kkwwwwwkk.", "krkwwwwwkrk", "krrkkkkkrrk", "kkk.yoy.kkk", "....yoy....", ".....y....."],
+		{"k": OUTLINE, "r": Color("f03838"), "w": Color.WHITE, "b": Color("3080f0"), "y": Color("ffe040"), "o": Color("ff9020")})
+
+
+static func _picture(rows: PackedStringArray, colors: Dictionary) -> ImageTexture:
+	var img := Image.create_empty(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
 	for y in rows.size():
 		for x in rows[y].length():
 			if rows[y][x] != ".":
 				img.set_pixel(x, y, colors[rows[y][x]])
 	return ImageTexture.create_from_image(img)
+
+
+static func heart() -> ImageTexture:
+	var rows: PackedStringArray = [
+		".kkk...kkk.", "krrrk.krrrk", "krwrrkrrrrk", "krwrrrrrrrk", "krrrrrrrrrk",
+		".krrrrrrrk.", "..krrrrrk..", "...krrrk...", "....krk....", ".....k....."]
+	var colors := {"k": OUTLINE, "r": Color("f03850"), "w": Color("ffc8d0")}
+	return _picture(rows, colors)

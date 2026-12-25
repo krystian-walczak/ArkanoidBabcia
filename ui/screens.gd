@@ -22,6 +22,7 @@ var _level_label := Label.new()
 var _score_label := Label.new()
 var _hint := Label.new()
 var _message := Label.new()
+var _large := false
 var _status: Label
 var _bar: PanelContainer
 
@@ -55,7 +56,7 @@ func layout(window: Vector2, p_game_rect: Rect2, base_font: Font) -> void:
 	_hint.size = Vector2(640, 40) * unit
 	_message.position = game_rect.position + Vector2(0, 208) * unit
 	_message.size = Vector2(640, 34) * unit
-	_message.add_theme_font_size_override("font_size", _px(64))
+	_message.add_theme_font_size_override("font_size", _px(96 if _large else 64))
 	open(_kind, _data)
 
 
@@ -66,7 +67,10 @@ func set_hud(show_it: bool, level_text: String, points: int, hint: String) -> vo
 	_hint.text = hint
 
 
-func set_message(text: String, good: bool) -> void:
+func set_message(text: String, good: bool, large: bool = false) -> void:
+	if large != _large:
+		_large = large
+		_message.add_theme_font_size_override("font_size", _px(96 if large else 64))
 	_message.text = text
 	_message.modulate = Color("b8ffd0") if good else Color("ffc070")
 

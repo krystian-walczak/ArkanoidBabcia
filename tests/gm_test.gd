@@ -108,6 +108,22 @@ func _run() -> void:
 	_check(_main.level_index == 30 and _main.sim.total_bricks > 80, "endless levels start after level 30")
 	_main._on_gm_command("win")
 	_check(_main.save.level == 31, "endless progress is saved")
+	_main._on_gm_command("sandbox")
+	await _frames(2)
+	_check(_main.sandboxing and _main.sim.bricks.is_empty() and not _main.sim.finished, "the sandbox opens empty")
+	for id: String in ["explosive", "explosive", "classic"]:
+		_main.sandbox.selected = _main.sandbox.ids.find(id)
+		await _click(MOUSE_BUTTON_LEFT, Vector2i(5 + _main.sim.bricks.size(), 3))
+	_check(_main.sim.bricks.size() == 3, "left click places blocks")
+	await _click(MOUSE_BUTTON_RIGHT, Vector2i(5, 3))
+	await create_timer(0.6).timeout
+	_check(_main.sim.bricks.is_empty() and not _main.sim.finished, "right click sets off the chain and the sandbox goes on")
+	await _key(KEY_R)
+	_check(_main.sim.bricks.size() == 3, "R puts the blocks back")
+	await _click(MOUSE_BUTTON_MIDDLE, Vector2i(6, 3))
+	_check(_main.sim.bricks.size() == 2, "middle click removes a block")
+	_main._on_chosen("menu")
+	_check(not _main.sandboxing and _main.sim.bricks.size() > 50, "leaving the sandbox restores the game")
 	_main.save.known.clear()
 	_main.show_intros = true
 	_main._on_chosen("play")
@@ -148,6 +164,15 @@ func _key(code: Key) -> void:
 		e.pressed = pressed
 		Input.parse_input_event(e)
 		await _frames(2)
+
+
+func _click(button: MouseButton, cell: Vector2i) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.pressed = true
+	e.position = _main._game_rect.position + GameSim.cell_rect(cell).get_center() * _main._game_rect.size.x / 640.0
+	_main._input(e)
+	await _frames(2)
 
 
 func _mouse(dx: float) -> void:
