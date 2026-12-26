@@ -128,6 +128,18 @@ Clarity follows the share of destroyed bricks: vague up to 50%, recognisable at 
 Input feel, sound, setting the real wallpaper, HEIC files from a real iPhone, and a first
 start on grandma's laptop (Windows SmartScreen may warn, because the .exe is unsigned).
 
+## Game modes (1.3.0)
+
+Asked for by the user: Graj opens three modes. Simulated players (8 games each), levels reached on average:
+
+| | Beginner | Medium | Pro |
+|---|---|---|---|
+| Arcade (30 levels) | 4.0 | 6.5 | 25.6 |
+| Endless | 2.9 | 4.6 | 10.1 |
+
+Decisions: a finished level gives one life back up to the starting number; leaving in the middle of a level restarts that level but
+keeps lost lives lost; starting a new game puts the unfinished one into the table; tables are local, there is no online ranking.
+
 ## Automatic updates (1.1.0)
 
 The user replaced "Fully offline" from the brief: the repository is public and the game updates itself from its releases, see `CLAUDE.md`.

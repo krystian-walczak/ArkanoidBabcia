@@ -20,7 +20,7 @@ func _run() -> void:
 	root.position = Vector2i.ZERO
 	root.size = Vector2i(int(p[0]), int(p[1]))
 	for id: String in ["big", "serial", "windue", "foerter", "ebony", "print"]:
-		main._on_chosen("play")
+		main._on_chosen("continue")
 		main.gm.set_bot(true)
 		await create_timer(0.8).timeout
 		main._on_gm_command("power:" + id)

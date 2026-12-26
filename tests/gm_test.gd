@@ -23,7 +23,7 @@ func _run() -> void:
 	_main.tuning_file_override = SAVE
 	root.add_child(_main)
 	await _frames(3)
-	_main._on_chosen("play")
+	_main._on_chosen("continue")
 	await _frames(2)
 
 	var x: float = _main.sim.paddle_x
@@ -128,7 +128,7 @@ func _run() -> void:
 	_main._update_opened -= 1000
 	_main._on_chosen("update_later")
 	_check(_main.screens.kind() == "menu", "and leads back to the menu")
-	_main._on_chosen("play")
+	_main._on_chosen("continue")
 	_main.sim.primary()
 	await _frames(3)
 	var score: int = _main.sim.score
@@ -142,7 +142,7 @@ func _run() -> void:
 	await _frames(5)
 	_check(_main.level_index == 30 and _main.sim.total_bricks > 80, "endless levels start after level 30")
 	_main._on_gm_command("win")
-	_check(_main.save.endless == 1 and _main.save.unlocked == 1, "endless progress is saved on its own")
+	_check(_main.save.endless == 0 and _main.save.unlocked == 1, "an endless preview changes no progress")
 	_main._on_chosen("retry")
 	await _key(KEY_F8)
 	_check(_main.state == 1 and _main.sim.shrunk == 1 and _main.sim.left <= _main.tuning.shrink_when_left, "F8 shrinks the arena")
@@ -172,7 +172,7 @@ func _run() -> void:
 	_main._on_chosen("voice")
 	_check(_main.save.voice and _main.sfx.speaking() == "points", "switching on plays an example")
 	_main._on_chosen("settings_done")
-	_main._on_chosen("play")
+	_main._on_chosen("continue")
 	_main._on_gm_command("sandbox")
 	await _frames(2)
 	_check(_main.sandboxing and _main.sim.bricks.is_empty() and not _main.sim.finished, "the sandbox opens empty")
@@ -191,7 +191,7 @@ func _run() -> void:
 	_check(not _main.sandboxing and _main.sim.bricks.size() > 50, "leaving the sandbox restores the game")
 	_main.save.known.clear()
 	_main.show_intros = true
-	_main._on_chosen("play")
+	_main._on_chosen("continue")
 	_check(_main.state == 7, "new materials are introduced before the level")
 	await _key(KEY_SPACE)
 	_check(_main.state == 1 and "classic" in _main.save.known, "Space starts the level and the materials are remembered")
@@ -248,27 +248,120 @@ func _levels_and_modes() -> void:
 	_check(_main.save.level == 3 and _main.save.unlocked == 3, "playing an old level again keeps the place")
 	_main._on_chosen("next")
 	_check(_main.level_index == 1, "the level after the chosen one follows")
-	_main._on_chosen("endless")
-	var first: PackedStringArray = _main.sim.level.rows
-	_check(_main.level_index == 30 and _main.sim.level_index == 0, "the endless mode starts gently")
-	_main._on_chosen("retry")
-	_check(_main.sim.level.rows == first, "a new try has the same endless level")
-	_main.save.endless_seed += 1
-	_main._on_chosen("endless")
-	_check(_main.sim.level.rows != first, "another player gets other endless levels")
-	_main._on_gm_command("win")
-	_check(_main.save.endless == 1 and _main.save.level == 3 and _main.save.unlocked == 3, "the endless mode opens no levels")
-	_main._on_chosen("next")
-	_check(_main.level_index == 31, "endless levels follow each other")
+	_main._on_chosen("play")
+	_check(_main.state == 10, "Play opens the three modes")
+	_main._on_chosen("mode:arcade")
+	_check(_main.state == 10, "the arcade mode is locked before level 30")
 	_main.save.unlocked = 29
 	_main._on_chosen("level:29")
 	_main._on_gm_command("win")
 	_check(_main.save.unlocked == 30 and _main.save.level == 0, "all levels are beaten")
+	_main._set_state(5)
 	_main._on_chosen("next")
-	_check(_main.level_index == 31, "the endless mode follows level 30")
+	_check(_main.state == 10, "after level 30 the modes open")
 	_main._on_chosen("levels")
 	_main._on_chosen("level:30")
 	_check(_main.state == 9, "there is no level 31 in the selector")
+	_arcade()
+	_endless()
+	_main._on_chosen("menu")
+
+
+func _lose_life() -> void:
+	_main.sim.balls.clear()
+	_main.sim._remove_lost_balls()
+	_main._handle_events()
+
+
+## Types on the screen without waiting for the click delay.
+func _name(actions: Array) -> void:
+	for action: String in actions:
+		_main._name_opened -= 1000
+		_main._on_chosen(action)
+
+
+func _arcade() -> void:
+	var save: SaveGame = _main.save
+	_main._on_chosen("mode:arcade")
+	_check(_main.state == 11, "the arcade mode opens its table")
+	_main._on_chosen("new_run")
+	var lives: int = _main.sim.lives
+	_check(_main.state == 1 and _main.level_index == 0 and _main.sim.score == 0 and lives == _main.tuning.lives(save.difficulty), "an arcade game starts at level 1 with no points")
+	_lose_life()
+	_lose_life()
+	_check(save.runs.arcade.lives == lives - 2, "a lost life is remembered at once")
+	_main._on_chosen("menu")
+	_check(_main.run == null and save.runs.has("arcade"), "leaving keeps the arcade game")
+	_main._on_chosen("mode:arcade")
+	_main._on_chosen("continue_run")
+	_check(_main.sim.lives == lives - 2, "going on does not give lives back")
+	_main.sim.score = 300
+	_main._on_gm_command("win")
+	var score: int = _main.sim.score
+	_main._on_chosen("next")
+	_check(_main.level_index == 1 and _main.sim.score == score and _main.sim.lives == lives - 1, "points go on to level 2 and one life comes back")
+	var loaded := SaveGame.new()
+	loaded.path = save.path
+	_check(loaded.load_game() and loaded.runs.arcade.index == 1 and loaded.runs.arcade.score == score, "the arcade game is saved")
+	_main.sim.score = 5000
+	for i in _main.sim.lives:
+		_lose_life()
+	_check(_main.state == 12 and not save.runs.has("arcade") and save.boards.arcade.entries[0].score == 5000, "the last life leads to the name")
+	_main._on_chosen("letter:X")
+	_check(_main._typed == "", "a late click of the game types nothing")
+	_name(["letter:Ż", "letter:A", "letter:B", "erase", "letter:K"])
+	_check(_main._typed == "ŻAK", "the name can be clicked")
+	for i in 9:
+		_name(["letter:A"])
+	_check(_main._typed.length() == Leaderboard.MAX_NAME, "the name has a limit")
+	_name(["erase", "erase", "erase", "erase", "erase", "name_done"])
+	_check(_main.state == 11 and save.boards.arcade.entries[0].name == "ŻAK" and save.player_name == "ŻAK", "the name is in the table")
+	_main._on_chosen("new_run")
+	_main.run.index = 29
+	_main._play_run()
+	_main.sim.score = 700
+	_main._on_gm_command("win")
+	_check(not save.runs.has("arcade") and save.boards.arcade.entries.size() == 2, "level 30 completes the arcade game")
+	_main._set_state(5)
+	_main._on_chosen("menu")
+	_check(_main.state == 12, "the name comes before the menu")
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.keycode = KEY_O
+	key.unicode = "ó".unicode_at(0)
+	_main._name_opened -= 1000
+	_main._unhandled_input(key)
+	key.keycode = KEY_ENTER
+	key.unicode = 0
+	_main._unhandled_input(key)
+	_check(_main.state == 11 and save.boards.arcade.entries.any(func(e: Dictionary) -> bool: return e.name == "Ó" and e.levels == 30), "the keyboard types Polish letters")
+
+
+func _endless() -> void:
+	var save: SaveGame = _main.save
+	var photos: int = save.endless
+	_main._on_chosen("mode:endless")
+	_main._on_chosen("new_run")
+	var first: PackedStringArray = _main.sim.level.rows
+	_check(_main.level_index == 30 and _main.sim.level_index == 0 and _main.sim.heat == 0.0, "the endless mode starts gently")
+	_main._on_chosen("menu")
+	_main._on_chosen("mode:endless")
+	_main._on_chosen("continue_run")
+	_check(_main.sim.level.rows == first, "going on shows the same endless board")
+	_main._on_gm_command("win")
+	_check(save.endless == photos + 1 and save.level == 0 and save.unlocked == 30, "an endless board opens a photo and no levels")
+	_main._on_chosen("next")
+	_check(_main.level_index == 31, "endless boards follow each other")
+	_main.run.index = 14
+	_main._play_run()
+	_check(_main.sim.heat == 1.0 and _main.sim.ball_speed() > 1.3 * _main.tuning.ball_speed(save.difficulty), "board 15 is much harder")
+	_main._on_chosen("menu")
+	_main._on_chosen("mode:endless")
+	_main._on_chosen("new_run")
+	_check(_main.screens.kind() == "new_run" and save.runs.endless.index == 14, "a new game asks before it ends the old one")
+	_main._on_chosen("new_run")
+	_check(_main.sim.level.rows != first and _main.run.index == 0, "a new game has other boards")
+	_check(save.boards.endless.entries.size() == (1 if _main.sim.score > 0 else save.boards.endless.entries.size()), "a replaced game goes into the table")
 	_main._on_chosen("menu")
 
 

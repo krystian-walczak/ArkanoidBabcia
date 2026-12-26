@@ -11,9 +11,13 @@ var difficulty := 0
 var level := 0
 ## How many handmade levels have been completed. The one after them is open too.
 var unlocked := 0
-## How many endless levels have been completed, and the number that makes this player's levels random.
+## How many endless boards have been completed in all attempts together. Each one shows another photo.
 var endless := 0
-var endless_seed := randi()
+## Unfinished attempts and the best results by mode, see GameRun.MODES.
+var runs: Dictionary[String, GameRun] = {}
+var boards: Dictionary[String, Leaderboard] = {GameRun.ARCADE: Leaderboard.new(), GameRun.ENDLESS: Leaderboard.new()}
+## The name typed last.
+var player_name := ""
 var score := 0
 ## Settings. Older saves without them get these defaults.
 var volume := MAX_VOLUME
@@ -29,12 +33,18 @@ func load_game() -> bool:
 
 
 func save_game() -> bool:
+	var saved_runs := {}
+	var saved_boards := {}
+	for mode in GameRun.MODES:
+		if runs.has(mode):
+			saved_runs[mode] = runs[mode].to_data()
+		saved_boards[mode] = boards[mode].entries
 	var temp := path + ".tmp"
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return false
 	file.store_string(JSON.stringify({"version": 1, "difficulty": difficulty, "level": level,
-		"unlocked": unlocked, "endless": endless, "endless_seed": endless_seed, "score": score, "volume": volume, "vsync": vsync, "fullscreen": fullscreen, "voice": voice, "known": known}, "\t"))
+		"unlocked": unlocked, "endless": endless, "runs": saved_runs, "boards": saved_boards, "player_name": player_name, "score": score, "volume": volume, "vsync": vsync, "fullscreen": fullscreen, "voice": voice, "known": known}, "\t"))
 	file.close()
 	if file.get_error() != OK:
 		return false
@@ -44,16 +54,38 @@ func save_game() -> bool:
 	return DirAccess.rename_absolute(temp, path) == OK
 
 
-## Indexes from Generator.FIRST on are endless levels.
+## Of the 30 handmade levels, one by one.
 func complete_level(index: int, total_score: int) -> bool:
-	if index >= Generator.FIRST:
-		endless = maxi(endless, index - Generator.FIRST + 1)
-	else:
-		unlocked = maxi(unlocked, index + 1)
-		# Playing an old level again does not lose the place. After the last one it starts over.
-		level = unlocked if unlocked < Generator.FIRST else (index + 1) % Generator.FIRST
+	unlocked = maxi(unlocked, index + 1)
+	# Playing an old level again does not lose the place. After the last one it starts over.
+	level = unlocked if unlocked < Generator.FIRST else (index + 1) % Generator.FIRST
 	score = total_score
 	return save_game()
+
+
+## Of an attempt in the arcade or endless mode.
+func complete_run_level(run: GameRun) -> bool:
+	if run.is_endless():
+		endless += 1
+	return save_game()
+
+
+func arcade_open() -> bool:
+	return unlocked >= Generator.FIRST
+
+
+## Ends the attempt and puts it into the table under the last name. Returns the place, or -1.
+func finish_run(run: GameRun) -> int:
+	runs.erase(run.mode)
+	var place := boards[run.mode].add(player_name, run.score, run.index, run.difficulty)
+	save_game()
+	return place
+
+
+func rename(mode: String, place: int, text: String) -> void:
+	player_name = Leaderboard.clean_name(text)
+	boards[mode].entries[place].name = player_name
+	save_game()
 
 
 func _parse(file: String) -> Variant:
@@ -83,9 +115,20 @@ func _read(file: String) -> bool:
 	# Older saves counted endless levels as levels after the last handmade one.
 	var more: Variant = data.get("endless")
 	endless = maxi(int(more), 0) if more is float or more is int else maxi(unlocked - Generator.FIRST, 0)
-	var number: Variant = data.get("endless_seed")
-	if number is float or number is int:
-		endless_seed = int(number)
+	runs.clear()
+	var old_runs: Variant = data.get("runs")
+	var old_boards: Variant = data.get("boards")
+	for mode in GameRun.MODES:
+		var run := GameRun.from_data(mode, old_runs.get(mode)) if old_runs is Dictionary else null
+		if run:
+			runs[mode] = run
+		elif mode == GameRun.ENDLESS and not data.has("runs") and endless > 0:
+			# Up to version 1.2.0 the endless mode was one long game. Its place becomes an unfinished attempt.
+			runs[mode] = GameRun.create(mode, difficulty, Tuning.new())
+			runs[mode].index = endless
+		boards[mode] = Leaderboard.from_data(old_boards.get(mode) if old_boards is Dictionary else null)
+	var last_name: Variant = data.get("player_name")
+	player_name = Leaderboard.clean_name(last_name) if last_name is String and last_name != "" else ""
 	unlocked = mini(unlocked, Generator.FIRST)
 	level = unlocked if unlocked < Generator.FIRST else clampi(int(data.level), 0, Generator.FIRST) % Generator.FIRST
 	score = maxi(int(data.score), 0)

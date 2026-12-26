@@ -79,8 +79,13 @@ Godot can print errors and still exit with 0, so check output for `SCRIPT ERROR`
 - `game/`: nodes that feed input to the simulation and draw its state and events.
 - `ui/`: menus, HUD, reward screen, Album. `photos/`: loading, EXIF, reveal shaders, saving.
 - `core/generator.gd`: levels of the endless mode. In `main.level_index`, 0-29 are handmade levels and `Generator.FIRST` (30)
-  and up are endless ones. `save.unlocked` counts beaten handmade levels, `save.endless` the endless ones, and
-  `save.endless_seed` makes them different for every player. Tests start the first level with `play`, not `next`.
+  and up are endless ones. `save.unlocked` counts beaten handmade levels, `save.endless` all endless boards ever beaten
+  (it picks the next photo). Tests start the first level with `_on_chosen("continue")`; `play` opens the menu of modes.
+- `core/game_run.gd`: one attempt in the arcade (30 levels, open after level 30) or endless mode. `main.run` is null in the level mode.
+  Lives and points carry over; it is saved after every level and lost life. `core/leaderboard.gd`: top 10 per mode, only on this computer.
+  A result is stored the moment an attempt ends, the name screen only renames it.
+- The endless mode must stay the hardest: `sim.heat` (0 to 1, `Tuning.endless_heat`) makes the ball faster, the paddle narrower,
+  capsules rarer and worse. Check with `tests/players.gd -- noob arcade 0 4` and `endless`: levels reached must be fewer than in arcade.
 - `core/powerups.gd`: power-up list, drop weights and labels. `core/save_game.gd`: autosave with backup.
 - `data/`: `levels/*.txt` (a palette colour can be followed by a material), `test_level.txt` and `tuning.cfg` (values saved from Game Master mode).
 - `core/tuning.gd`: every tuning value with its default and range.

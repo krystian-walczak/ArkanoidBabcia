@@ -31,6 +31,7 @@ var _message := Label.new()
 var _large := false
 var _status: Label
 var _progress: ProgressBar
+var _name_label: Label
 var _bar: PanelContainer
 
 
@@ -113,11 +114,15 @@ func open(kind: String, data: Dictionary = {}) -> void:
 	add_child(_content)
 	match kind:
 		"menu":
-			var level: int = data.get("level", 0)
-			var endless: int = data.get("endless", 0)
-			_card("Arkanoid Babci", 110, "", [["Graj dalej: poziom %d" % level if level > 0 else "Graj", "play"], ["Wybór poziomu", "levels"],
-				["Gra bez końca: plansza %d" % (endless + 1) if endless > 0 else "Gra bez końca", "endless"],
-				["Album ze zdjęciami", "album"], ["Ustawienia", "settings"], ["Koniec", "quit"]])
+			_card("Arkanoid Babci", 110, "", [["Graj", "play"], ["Album ze zdjęciami", "album"], ["Ustawienia", "settings"], ["Koniec", "quit"]])
+		"modes":
+			_modes()
+		"board":
+			_board()
+		"name":
+			_name_entry()
+		"new_run":
+			_card("Zacząć od nowa?", 84, "Poprzednia gra trafi do tabeli wyników.", [["Nowa gra", "new_run"], ["Wróć", "mode:" + str(data.mode)]])
 		"levels":
 			_levels()
 		"album":
@@ -129,7 +134,7 @@ func open(kind: String, data: Dictionary = {}) -> void:
 		"difficulty":
 			_card("Poziom trudności", 84, "", [["Łatwy", "easy"], ["Normalny", "normal"], ["Trudny", "hard"]])
 		"pause":
-			_card("Pauza", 96, "", [["Graj dalej", "resume"], ["Ustawienia", "settings"], ["Menu główne", "menu"]])
+			_card("Pauza", 96, "Gra zostanie zapamiętana." if data.get("run", false) else "", [["Graj dalej", "resume"], ["Ustawienia", "settings"], ["Menu główne", "menu"]])
 		"lost":
 			_card("Ojej!", 96, "Nic nie szkodzi, spróbujmy jeszcze raz.", [["Jeszcze raz", "retry"], ["Menu główne", "menu"]])
 		"reward":
@@ -186,7 +191,7 @@ func _card(title: String, title_size: int, message: String, buttons: Array) -> V
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", _px(20 if _kind in ["menu", "settings"] else 28))
+	box.add_theme_constant_override("separation", _px(12 if _kind == "name" else (20 if _kind in ["menu", "settings"] else 28)))
 	panel.add_child(box)
 	var heading := _label(title, title_size, Color("ffd23f"))
 	box.add_child(heading)
@@ -294,7 +299,7 @@ func _levels() -> void:
 	row.add_theme_constant_override("separation", _px(30))
 	box.add_child(row)
 	row.add_child(_bar_button("Klocki", "blocks", 380, 50))
-	row.add_child(_bar_button("Menu główne", "menu", 560, 54))
+	row.add_child(_bar_button("Wróć", "modes", 560, 54))
 
 
 func _level_tile(index: int) -> Button:
@@ -339,6 +344,132 @@ func _draw_padlock(on: Control, center: Vector2, unit: float) -> void:
 	on.draw_arc(center + Vector2(0, -12) * unit, 15 * unit, PI, TAU, 16, color, 7 * unit)
 	on.draw_rect(Rect2(center + Vector2(-24, -12) * unit, Vector2(48, 40) * unit), color)
 	on.draw_rect(Rect2(center + Vector2(-4, 0) * unit, Vector2(8, 16) * unit), INK)
+
+
+## The three ways to play. A locked one says what opens it.
+func _modes() -> void:
+	var box := _card("Wybierz grę", 84, "", [])
+	var done: int = _data.get("done", 0)
+	var count: int = _data.get("count", 30)
+	var best: Array = _data.get("best", [0, 0])
+	var is_open: bool = _data.get("open", false)
+	box.add_child(_mode_button("Wybór poziomu", "Ukończone poziomy: %d z %d" % [done, count], "levels", true))
+	var arcade := "%d poziomów po kolei, walka o rekord." % count if best[0] == 0 else "Rekord: %s" % Polish.points(best[0])
+	box.add_child(_mode_button("Tryb arcade", arcade if is_open else "Najpierw ukończ wszystkie poziomy.", "mode:" + GameRun.ARCADE, is_open))
+	box.add_child(_mode_button("Gra bez końca", "Losowe plansze, najtrudniejsza gra." if best[1] == 0 else "Rekord: %s" % Polish.points(best[1]), "mode:" + GameRun.ENDLESS, true))
+	var back := _button("Wróć", "menu", false)
+	back.size_flags_horizontal = SIZE_SHRINK_CENTER
+	box.add_child(back)
+
+
+func _mode_button(title: String, text: String, action: String, is_open: bool) -> Button:
+	var b := _button("", action, true)
+	b.custom_minimum_size = Vector2(_px(1160), _px(176))
+	b.disabled = not is_open
+	var texts := VBoxContainer.new()
+	texts.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	texts.alignment = BoxContainer.ALIGNMENT_CENTER
+	texts.add_theme_constant_override("separation", _px(4))
+	texts.mouse_filter = MOUSE_FILTER_IGNORE
+	texts.add_child(_label(title, 64, TEXT if is_open else Color("a8b0c4")))
+	texts.add_child(_label(text, 40, TEXT if is_open else Color("a8b0c4")))
+	b.add_child(texts)
+	if not is_open:
+		b.draw.connect(func() -> void: _draw_padlock(b, Vector2(76, 92) * ui_scale, ui_scale * 1.3))
+	return b
+
+
+## The best results of a mode and the buttons to play it.
+func _board() -> void:
+	var back := ColorRect.new()
+	back.color = Color(0.08, 0.1, 0.2, 0.94)
+	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_content.add_child(back)
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", _px(16))
+	_content.add_child(box)
+	var endless: bool = _data.mode == GameRun.ENDLESS
+	box.add_child(_label("Gra bez końca" if endless else "Tryb arcade", 80, Color("ffd23f")))
+	var place: int = _data.get("place", -1)
+	var score: int = _data.get("score", 0)
+	var text := "Losowe plansze, coraz trudniejsze." if endless else "Wszystkie poziomy po kolei."
+	if place < 0 and score > 0:
+		text = "Twój wynik: %s" % Polish.points(score)
+	else:
+		text += " Życia przechodzą dalej."
+	box.add_child(_label(text, 42, TEXT))
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.size_flags_horizontal = SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", _px(36))
+	grid.add_theme_constant_override("v_separation", _px(2))
+	box.add_child(grid)
+	var entries: Array = _data.get("entries", [])
+	_board_row(grid, ["", "Imię", "Punkty", "Plansze" if endless else "Poziomy", "Trudność"], Color("8fb8ff"))
+	for i in Leaderboard.SIZE:
+		if i < entries.size():
+			var entry: Dictionary = entries[i]
+			# The new result has a mark too, not only a colour.
+			_board_row(grid, ["> %d." % (i + 1) if i == place else "%d." % (i + 1), entry.name, str(int(entry.score)), str(int(entry.levels)), _data.difficulties[int(entry.difficulty)]],
+				Color("ffd23f") if i == place else TEXT)
+		else:
+			_board_row(grid, ["%d." % (i + 1), "-", "-", "-", "-"], Color("66789f"))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", _px(30))
+	box.add_child(row)
+	var next: int = _data.get("next", 0)
+	if next > 0:
+		row.add_child(_bar_button("Graj dalej: %s %d" % ["plansza" if endless else "poziom", next], "continue_run", 800, 54))
+	row.add_child(_bar_button("Nowa gra", "new_run", 420, 54))
+	row.add_child(_bar_button("Wróć", "modes", 340, 54))
+
+
+func _board_row(grid: GridContainer, texts: Array, color: Color) -> void:
+	for i in 5:
+		var label := _label(texts[i], 42, color)
+		label.custom_minimum_size.x = _px([110, 340, 260, 210, 270][i])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 1 else (HORIZONTAL_ALIGNMENT_CENTER if i == 4 else HORIZONTAL_ALIGNMENT_RIGHT)
+		grid.add_child(label)
+
+
+## Typing the name like in an arcade, with the mouse or the keyboard.
+func _name_entry() -> void:
+	var box := _card("Brawo! Wszystkie poziomy!" if _data.get("complete", false) else "Koniec gry!", 84, "", [])
+	box.add_child(_label("Miejsce %d: %s" % [_data.get("place", 1), Polish.points(_data.get("score", 0))], 54, TEXT))
+	box.add_child(_label("Wpisz swoje imię:", 44, TEXT))
+	_name_label = _label("", 90, Color("ffd23f"))
+	box.add_child(_name_label)
+	set_name_text(_data.get("name", ""))
+	var grid := GridContainer.new()
+	grid.columns = 12
+	grid.size_flags_horizontal = SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", _px(10))
+	grid.add_theme_constant_override("v_separation", _px(10))
+	box.add_child(grid)
+	for letter in Leaderboard.LETTERS:
+		grid.add_child(_letter_button(letter, "letter:" + letter))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", _px(30))
+	box.add_child(row)
+	row.add_child(_bar_button("Usuń literę", "erase", 480, 50))
+	row.add_child(_bar_button("Gotowe", "name_done", 560, 60))
+
+
+func _letter_button(letter: String, action: String) -> Button:
+	var b := _button(letter, action, false)
+	b.custom_minimum_size = Vector2(_px(104), _px(96))
+	b.add_theme_font_size_override("font_size", _fs(54))
+	return b
+
+
+## The places that are still free are shown as lines.
+func set_name_text(text: String) -> void:
+	_data.name = text
+	_name_label.text = text + "_".repeat(Leaderboard.MAX_NAME - text.length())
 
 
 func _bar_button(text: String, action: String, width: int, font_size: int) -> Button:

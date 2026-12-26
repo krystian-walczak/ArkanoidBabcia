@@ -1,7 +1,7 @@
 extends Node
 ## Connects input, simulation, drawing, screens and the Game Master panel.
 
-enum State { MENU, PLAYING, PAUSED, LOST, WINNING, REWARD, ALBUM, INTRO, BLOCKS, LEVELS }
+enum State { MENU, PLAYING, PAUSED, LOST, WINNING, REWARD, ALBUM, INTRO, BLOCKS, LEVELS, MODES, BOARD, NAME }
 
 const GAME_SIZE := Vector2(640, 360)
 const MAX_FRAME := 0.05
@@ -12,6 +12,8 @@ const TEST_LEVEL := "res://data/test_level.txt"
 const MESSAGE_TIME := 2.2
 ## The pop-up can appear just when the player clicks something in the menu. Such a click must not start or refuse the update.
 const UPDATE_CLICK_DELAY := 600
+## The same for the screen after the last life.
+const NAME_CLICK_DELAY := 600
 const PRAISE: Array[String] = ["Brawo, Babciu!", "Wspaniale, Babciu!", "Cudownie, Babciu!", "Pięknie, Babciu!"]
 const DIFFICULTIES: Array[String] = ["Łatwy", "Normalny", "Trudny"]
 
@@ -22,6 +24,8 @@ var save := SaveGame.new()
 ## The brick test level is not part of the progress.
 var level_index := 0
 var testing := false
+## The attempt in the arcade or endless mode, or null while playing levels one by one.
+var run: GameRun
 ## Developer sandbox for chain reactions, see game/sandbox.gd.
 var sandboxing := false
 var sandbox := Sandbox.new()
@@ -44,6 +48,13 @@ var weather := Weather.new()
 var sfx := Sfx.new()
 var confetti := Confetti.new()
 var updater := Updater.new()
+## An attempt that has ended and whose result the player has not seen yet: {mode, score, levels, place, complete}
+var _result: Dictionary = {}
+var _board_mode := GameRun.ARCADE
+var _typed := ""
+## The suggested name disappears with the first letter.
+var _typed_fresh := true
+var _name_opened := 0
 var _update_offered := false
 var _update_opened := 0
 
@@ -129,7 +140,7 @@ func _ready() -> void:
 		# For testing the exported game without anyone at the keyboard.
 		pause_on_focus_loss = false
 		gm.set_bot(true)
-		_on_chosen("play")
+		_on_chosen("continue")
 
 
 ## The pop-up about a new version, only over the main menu and once per start. During a game it waits for the menu.
@@ -278,8 +289,8 @@ func _take_photo() -> void:
 
 
 func _preload_next() -> void:
-	var next := library.photo_for(_next_index())
-	library.keep_only([_photo_id, library.photo_for(level_index), next], _screen_size())
+	var next := library.photo_for(_photo_index(1))
+	library.keep_only([_photo_id, library.photo_for(_photo_index()), next], _screen_size())
 	library.request(next, _screen_size())
 
 
@@ -336,16 +347,16 @@ func _is_endless() -> bool:
 	return level_index >= Generator.FIRST
 
 
-## The endless mode follows the last handmade level.
-func _next_index() -> int:
-	return Generator.FIRST + save.endless if level_index == Generator.FIRST - 1 else level_index + 1
+## The endless mode shows new photos in every attempt, so they do not depend on the board.
+func _photo_index(ahead: int = 0) -> int:
+	return (Generator.FIRST + save.endless if run and run.is_endless() else level_index) + ahead
 
 
 func _make_level() -> Level:
 	if testing:
 		return Level.load_file(TEST_LEVEL)
 	if _is_endless():
-		var level := Generator.make(level_index, tuning, absi(hash([save.endless_seed, level_index])))
+		var level := Generator.make(level_index, tuning, absi(hash([run.level_seed if run else 0, level_index])))
 		if level:
 			return level
 		push_warning("No generated level for %d, using a handmade one" % level_index)
@@ -358,8 +369,11 @@ func start_level(in_sandbox: bool = false) -> void:
 	sandbox.sim = sim
 	var level := Level.new() if in_sandbox else _make_level()
 	# The endless mode begins as gently as level 1.
-	sim.start(level, tuning, gm.difficulty, randi(), save.score, 0 if testing else (level_index - Generator.FIRST if _is_endless() else level_index))
+	sim.start(level, tuning, run.difficulty if run else gm.difficulty, randi(), run.score if run else save.score,
+		0 if testing else (level_index - Generator.FIRST if _is_endless() else level_index))
 	sim.sandbox = in_sandbox
+	if run:
+		run.apply(sim)
 	_message_time = 0.0
 	weather.strength = 0.0
 	confetti.clear()
@@ -367,7 +381,7 @@ func start_level(in_sandbox: bool = false) -> void:
 	_clarity = tuning.clarity(0.0)
 	_brightness = tuning.photo_brightness
 	_mouse_move = 0.0
-	var index := 0 if testing else level_index
+	var index := 0 if testing else _photo_index()
 	_show_photo(library.photo_for(index), library.effect_for(index))
 	_preload_next()
 
@@ -378,15 +392,15 @@ func _set_state(next: State) -> void:
 	_album_photo = false
 	match next:
 		State.MENU:
-			screens.open("menu", {"level": save.level + 1 if save.unlocked > 0 else 0, "endless": save.endless})
+			screens.open("menu")
 			_offer_update()
 		State.PAUSED:
-			screens.open("pause")
+			screens.open("pause", {"run": run != null})
 		State.LOST:
 			screens.open("lost")
 		State.REWARD:
 			screens.open("reward", {"title": _praise(), "caption": library.caption(_photo_id),
-				"next": "Gra bez końca" if level_index == Generator.FIRST - 1 else ("Następna plansza" if _is_endless() else "Następny poziom"),
+				"next": ("Wyniki" if not _result.is_empty() else "Dalej") if level_index == Generator.FIRST - 1 else ("Następna plansza" if _is_endless() else "Następny poziom"),
 				"can_save": library.original(_photo_id) != ""})
 		State.ALBUM:
 			_open_album()
@@ -396,6 +410,16 @@ func _set_state(next: State) -> void:
 			_open_blocks()
 		State.LEVELS:
 			_open_levels()
+		State.MODES:
+			screens.open("modes", {"done": save.unlocked, "count": Generator.FIRST, "open": save.arcade_open(),
+				"best": GameRun.MODES.map(func(mode: String) -> int: return int(save.boards[mode].entries[0].score) if not save.boards[mode].entries.is_empty() else 0)})
+		State.BOARD:
+			_open_board()
+		State.NAME:
+			_typed = save.player_name
+			_typed_fresh = true
+			_name_opened = Time.get_ticks_msec()
+			screens.open("name", {"complete": _result.complete, "place": int(_result.place) + 1, "score": _result.score, "name": _typed})
 		_:
 			screens.open("")
 	_win_time = 0.0
@@ -429,6 +453,40 @@ func _open_levels() -> void:
 			_level_pictures[i] = ImageTexture.create_from_image(Level.load_file(LEVEL_DIR + _levels[i]).thumbnail())
 		pictures.append(_level_pictures[i])
 	screens.open("levels", {"pictures": pictures, "done": save.unlocked, "count": Generator.FIRST})
+
+
+func _open_board() -> void:
+	var saved: GameRun = save.runs.get(_board_mode)
+	screens.open("board", {"mode": _board_mode, "entries": save.boards[_board_mode].entries, "difficulties": DIFFICULTIES,
+		"next": saved.index + 1 if saved else 0, "place": _result.get("place", -1), "score": _result.get("score", 0)})
+
+
+## Puts the attempt into the table at once, so the result is safe even if the game is closed before the name is typed.
+func _end_run() -> void:
+	_result = {"mode": run.mode, "score": run.score, "levels": run.index, "complete": run.is_complete()}
+	_result.place = save.finish_run(run)
+	run = null
+
+
+func _show_result() -> void:
+	_board_mode = _result.mode
+	_set_state(State.NAME if _result.place >= 0 else State.BOARD)
+
+
+func _play_run() -> void:
+	testing = false
+	level_index = run.level_index()
+	start_level()
+	_begin_playing()
+
+
+func _type(letter: String) -> void:
+	if _typed_fresh:
+		_typed = ""
+	_typed_fresh = false
+	if _typed.length() < Leaderboard.MAX_NAME and (letter != " " or (_typed != "" and not _typed.ends_with(" "))):
+		_typed += letter
+	screens.set_name_text(_typed)
 
 
 func _praise() -> String:
@@ -485,7 +543,23 @@ func _input(event: InputEvent) -> void:
 					_on_gm_command("shrink")
 
 
+## Typing the name on the keyboard. The letters on the screen do the same.
+func _name_key(event: InputEventKey) -> void:
+	var letter := char(event.unicode).to_upper() if event.unicode >= 32 else ""
+	if event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
+		if not event.echo:
+			_on_chosen("name_done")
+	elif event.keycode == KEY_BACKSPACE:
+		_on_chosen("erase")
+	elif letter != "" and (letter in Leaderboard.LETTERS or letter in " 0123456789"):
+		_on_chosen("letter:" + letter)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if state == State.NAME:
+		if event is InputEventKey and event.pressed and not gm.visible:
+			_name_key(event)
+		return
 	if event.is_action_pressed("pause"):
 		if gm.visible:
 			gm.visible = false
@@ -498,7 +572,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_chosen("album" if _album_photo else "menu")
 		elif state == State.BLOCKS:
 			_on_chosen("levels")
-		elif state == State.LEVELS:
+		elif screens.kind() == "new_run":
+			_on_chosen("mode:" + _board_mode)
+		elif state == State.LEVELS or state == State.BOARD:
+			_on_chosen("modes")
+		elif state == State.MODES:
 			_on_chosen("menu")
 		elif state == State.INTRO:
 			_on_chosen("begin")
@@ -656,15 +734,34 @@ func _handle_events() -> void:
 			GameSim.Ev.BALL_LOST:
 				if sim.lives > 0:
 					sfx.play("lost")
+					if run:
+						run.life_lost(sim)
+						save.save_game()
 			GameSim.Ev.LEVEL_LOST:
 				sfx.play("fail")
-				_set_state(State.LOST)
+				if run:
+					run.score = sim.score
+					_end_run()
+					_show_result()
+				else:
+					_set_state(State.LOST)
 			GameSim.Ev.WON:
 				sfx.play("win")
-				if not testing and not save.complete_level(level_index, sim.score):
+				if not testing and not _save_win():
 					push_warning("Could not save the progress")
 				_set_state(State.WINNING)
 				confetti.burst(tuning.confetti_pieces)
+
+
+func _save_win() -> bool:
+	if run:
+		run.level_won(sim)
+		if run.is_complete():
+			_end_run()
+			return true
+		return save.complete_run_level(run)
+	# Endless boards without an attempt are only a preview in Game Master mode.
+	return true if _is_endless() else save.complete_level(level_index, sim.score)
 
 
 func _show_message(text: String, good: bool, large: bool = false) -> void:
@@ -698,7 +795,7 @@ func _update_hud() -> void:
 	screens.set_text_scale(tuning.fat_print_factor if playing and sim.effects.has("print") else 1.0)
 	if state == State.PLAYING and sim.has_stuck_ball() and not sandboxing:
 		hint = "Kliknij, aby wypuścić piłkę"
-	screens.set_hud(playing, "Test" if testing else ("Plansza %d" % (level_index - Generator.FIRST + 1) if _is_endless() else "Poziom %d" % (level_index + 1)), sim.score, hint)
+	screens.set_hud(playing, "Test" if testing else ("Plansza %d" % (level_index - Generator.FIRST + 1) if _is_endless() else ("Arcade: %d z %d" % [level_index + 1, Generator.FIRST] if run else "Poziom %d" % (level_index + 1))), sim.score, hint)
 	if not playing:
 		screens.set_message("", true)
 	elif sim.effects.has("reversed"):
@@ -723,13 +820,47 @@ func _on_chosen(action: String) -> void:
 		if wanted <= save.unlocked and wanted < Generator.FIRST:
 			_play_level(wanted)
 		return
+	if action.begins_with("mode:"):
+		var wanted_mode := action.trim_prefix("mode:")
+		if wanted_mode == GameRun.ENDLESS or save.arcade_open():
+			_board_mode = wanted_mode
+			_result = {}
+			_set_state(State.BOARD)
+		return
+	if state == State.NAME:
+		_on_name_chosen(action)
+		return
 	match action:
-		"play":
+		"play", "modes":
+			_set_state(State.MODES)
+		"continue":
 			_play_level(save.level)
-		"endless":
-			_play_level(Generator.FIRST + save.endless)
+		"new_run":
+			# An unfinished attempt goes into the table before a new one replaces it.
+			if save.runs.has(_board_mode):
+				if screens.kind() != "new_run":
+					screens.open("new_run", {"mode": _board_mode})
+					return
+				save.finish_run(save.runs[_board_mode])
+			run = GameRun.create(_board_mode, save.difficulty, tuning)
+			save.runs[_board_mode] = run
+			save.save_game()
+			_result = {}
+			_play_run()
+		"continue_run":
+			run = save.runs.get(_board_mode)
+			_result = {}
+			if run:
+				_play_run()
 		"next":
-			_play_level(save.level if testing else _next_index())
+			if not _result.is_empty():
+				_show_result()
+			elif run:
+				_play_run()
+			elif not testing and level_index == Generator.FIRST - 1:
+				_set_state(State.MODES)
+			else:
+				_play_level(save.level if testing else level_index + 1)
 		"retry":
 			start_level()
 			_begin_playing()
@@ -794,6 +925,12 @@ func _on_chosen(action: String) -> void:
 			start_level()
 			_open_settings()
 		"menu":
+			if state == State.REWARD and not _result.is_empty():
+				# The name first.
+				_show_result()
+				return
+			_result = {}
+			run = null
 			testing = false
 			level_index = save.level
 			start_level()
@@ -811,7 +948,22 @@ func _on_chosen(action: String) -> void:
 			get_tree().quit()
 
 
+func _on_name_chosen(action: String) -> void:
+	if Time.get_ticks_msec() - _name_opened < NAME_CLICK_DELAY:
+		return
+	if action.begins_with("letter:"):
+		_type(action.trim_prefix("letter:"))
+	elif action == "erase":
+		_typed = _typed.left(-1)
+		_typed_fresh = false
+		screens.set_name_text(_typed)
+	elif action == "name_done":
+		save.rename(_result.mode, _result.place, _typed)
+		_set_state(State.BOARD)
+
+
 func _play_level(index: int) -> void:
+	run = null
 	testing = false
 	level_index = index
 	start_level()
@@ -905,6 +1057,7 @@ func _on_gm_command(id: String) -> void:
 			_set_state(State.PLAYING)
 		"previous", "next":
 			testing = false
+			run = null
 			level_index = maxi(level_index + (1 if id == "next" else -1), 0)
 			start_level()
 			_set_state(State.PLAYING)
@@ -912,6 +1065,7 @@ func _on_gm_command(id: String) -> void:
 			view.show_bounces = not view.show_bounces
 		"endless":
 			testing = false
+			run = null
 			level_index = maxi(level_index + 1, Generator.FIRST)
 			start_level()
 			_set_state(State.PLAYING)
@@ -928,11 +1082,13 @@ func _on_gm_command(id: String) -> void:
 			_set_state(State.BLOCKS)
 		"sandbox":
 			testing = true
+			run = null
 			start_level(true)
 			gm.visible = false
 			_set_state(State.PLAYING)
 		"test":
 			testing = true
+			run = null
 			start_level()
 			_set_state(State.PLAYING)
 		"vsync":
@@ -942,6 +1098,20 @@ func _on_gm_command(id: String) -> void:
 			_voice_test += 1
 			sfx.speak(line)
 			gm.show_message("%s: %s" % [line, VoiceLines.TEXT[line]])
+		"arcade":
+			# Without beating the 30 levels first.
+			_board_mode = GameRun.ARCADE
+			_result = {}
+			run = null
+			_set_state(State.BOARD)
+		"game_over":
+			if run and state == State.PLAYING:
+				sim.lives = 1
+				sim.balls.clear()
+				sim._remove_lost_balls()
+				_handle_events()
+			else:
+				gm.show_message("Only in an arcade or endless game")
 		"update":
 			_set_state(State.MENU)
 			_open_update("update")

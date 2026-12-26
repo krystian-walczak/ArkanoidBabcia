@@ -9,7 +9,7 @@ func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
 			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs, _jokes, _no_endless_path,
 			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
-			_generated, _random_seeds, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bigger_blocks, _extra_balls, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c, _updates]:
+			_generated, _random_seeds, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bigger_blocks, _extra_balls, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c, _updates, _leaderboard]:
 		var only := OS.get_cmdline_user_args()
 		if not only.is_empty() and String(test.get_method()) not in only:
 			continue
@@ -76,6 +76,32 @@ func _updates() -> void:
 		_check(Updater.read_release(JSON.stringify(good.merged(change, true))).is_empty(), "a strange release is refused: %s" % change)
 	for text: String in ["", "[]", "<html>", "{}"]:
 		_check(Updater.read_release(text).is_empty(), "a strange answer is refused: " + text)
+
+
+func _leaderboard() -> void:
+	var board := Leaderboard.new()
+	_check(board.add("a", 0, 0, 0) == -1, "no points, no place")
+	for i in 10:
+		_check(board.add("p%d" % i, 1000 - i * 100, i, 0) == i, "place %d" % i)
+	_check(board.add("z", 100, 1, 0) == -1 and board.entries.size() == 10, "an equal result does not push out an older one")
+	_check(board.add("nowa", 950, 3, 2) == 1 and board.entries.size() == 10 and board.entries[9].score == 200, "a better result pushes the last one out")
+	for pair: Array in [["babcia", "BABCIA"], ["  żółw  ", "ŻÓŁW"], ["", "GRACZ"], ["???", "GRACZ"], ["a  b", "A B"], ["abcdefghijk", "ABCDEFGH"]]:
+		_check(Leaderboard.clean_name(pair[0]) == pair[1], "name %s became %s" % [pair[0], Leaderboard.clean_name(pair[0])])
+	var t := Tuning.new()
+	var before := -1.0
+	for i in 40:
+		_check(t.endless_heat(i) >= before and t.endless_heat(i) <= 1.0, "the endless mode gets harder")
+		before = t.endless_heat(i)
+	_check(t.endless_heat(2) == 0.0 and t.endless_heat(4) > 0.0 and t.endless_heat(39) == 1.0, "warm-up and full strength")
+	var run := GameRun.create("endless", 0, t)
+	var sim := _sim(["a" + ".".repeat(25)])
+	run.lives = 1
+	run.apply(sim)
+	run.level_won(sim)
+	_check(run.lives == 2 and run.index == 1, "a completed board gives a life back")
+	sim.lives = 7
+	run.level_won(sim)
+	_check(run.lives == 7, "lives from capsules stay")
 
 
 ## A ball hitting a flat row anywhere, seams included, breaks one brick and turns back.
@@ -848,13 +874,28 @@ func _saving() -> void:
 	b.complete_level(0, 950)
 	_check(b.unlocked == 2 and b.level == 2, "replaying an old level lost unlocked photos or the place")
 	b.complete_level(2, 1000)
-	b.complete_level(Generator.FIRST + 4, 1100)
+	b.boards.arcade.add("babcia", 700, 9, 0)
+	b.runs.endless = GameRun.create("endless", 1, Tuning.new())
+	b.runs.endless.index = 6
+	b.player_name = "ALA"
+	for i in 5:
+		b.complete_run_level(b.runs.endless)
 	var d := SaveGame.new()
 	d.path = path
-	_check(d.load_game() and d.unlocked == 3 and d.level == 3 and d.endless == 5 and d.endless_seed == b.endless_seed, "endless progress not restored")
+	_check(d.load_game() and d.unlocked == 3 and d.level == 3 and d.endless == 5, "endless progress not restored")
+	_check(d.runs.keys() == ["endless"] and d.runs.endless.to_data() == b.runs.endless.to_data() and d.player_name == "ALA", "unfinished game not restored")
+	_check(d.boards.arcade.entries == b.boards.arcade.entries and d.boards.arcade.entries[0].name == "BABCIA", "leaderboard not restored")
 	# A save from before the endless mode: 30 levels and 4 generated ones.
 	FileAccess.open(path, FileAccess.WRITE).store_string('{"difficulty":0,"level":34,"unlocked":34,"score":90}')
 	_check(d.load_game() and d.unlocked == 30 and d.endless == 4 and d.level == 0, "old endless progress lost")
+	# Version 1.2.0 kept the place in the endless mode as a number.
+	FileAccess.open(path, FileAccess.WRITE).store_string('{"difficulty":0,"level":3,"unlocked":3,"score":90,"endless":7,"endless_seed":5}')
+	_check(d.load_game() and d.endless == 7 and d.runs.endless.index == 7 and d.runs.endless.lives == 5, "the old place in the endless mode is lost")
+	for odd: String in ['"x"', '{"arcade":3,"endless":{"index":"a"}}', '{"arcade":[{"score":"x"},7,{"score":5,"levels":1,"difficulty":9,"name":null}]}']:
+		FileAccess.open(path, FileAccess.WRITE).store_string('{"difficulty":0,"level":3,"unlocked":3,"score":90,"runs":%s,"boards":%s}' % [odd, odd])
+		_check(d.load_game() and d.unlocked == 3 and d.runs.is_empty(), "strange runs or tables break the save: " + odd)
+	FileAccess.open(path, FileAccess.WRITE).store_string('{"difficulty":0,"level":0,"unlocked":30,"score":90}')
+	d.load_game()
 	d.complete_level(29, 100)
 	_check(d.level == 0 and d.unlocked == 30, "after the last level")
 	d.save_game()

@@ -211,7 +211,7 @@ func _scene() -> void:
 	_check(main._album_ids().is_empty(), "the Album starts empty")
 	main._on_chosen("menu")
 	for level in 10:
-		main._on_chosen("play")
+		main._on_chosen("continue")
 		main._on_gm_command("win")
 		main._set_state(5)
 		_check(await _until(func() -> bool: return main._photo_ready), "photo of level %d" % (level + 1))

@@ -37,10 +37,27 @@ func _run() -> void:
 		main.save.unlocked = 11
 		main._on_chosen("levels")
 		await _shot(tag + "_1levels")
-		main.save.level = 11
-		main.save.endless = 11
-		main._on_chosen("menu")
-		await _shot(tag + "_1menu_later")
+		main._on_chosen("modes")
+		await _shot(tag + "_1modes")
+		main.save.unlocked = 30
+		main._on_chosen("mode:endless")
+		await _shot(tag + "_1board_empty")
+		var names: Array[String] = ["BABCIA", "KASIA", "ŻÓŁW", "WWWWWWWW", "MAREK", "ALA", "GRACZ"]
+		for i in names.size():
+			main.save.boards.arcade.add(names[i], 128450 - i * 17310, 30 - i * 3, i % 3)
+		main.save.runs.arcade = GameRun.create("arcade", 0, main.tuning)
+		main.save.runs.arcade.index = 11
+		main._on_chosen("modes")
+		await _shot(tag + "_1modes_open")
+		main._board_mode = "arcade"
+		main._result = {"mode": "arcade", "place": 2, "score": 93830, "complete": false}
+		main._set_state(12)
+		main._typed = "BAB"
+		main.screens.set_name_text("BAB")
+		await _shot(tag + "_1name")
+		main._set_state(11)
+		await _shot(tag + "_1board")
+		main.save.runs.clear()
 		main.save.unlocked = 0
 		main.save.level = 0
 		main.save.endless = 0
@@ -51,7 +68,7 @@ func _run() -> void:
 		main._on_chosen("difficulty")
 		await _shot(tag + "_2difficulty")
 		main._on_chosen("easy")
-		main._on_chosen("play")
+		main._on_chosen("continue")
 		main.gm.set_bot(true)
 		await _wait(2.0)
 		main.gm.game_speed = 0.0

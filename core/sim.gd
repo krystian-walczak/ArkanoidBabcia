@@ -85,6 +85,10 @@ var has_floor := false
 var total_bricks := 0
 var left := 0
 var score := 0
+## Points are worth more on a higher difficulty and later in the endless mode, see GameRun.
+var points_factor := 1.0
+## How far the endless mode has turned up the difficulty, 0 to 1.
+var heat := 0.0
 var lives := 0
 var finished := false
 var god_mode := false
@@ -121,6 +125,8 @@ func start(p_level: Level, p_tuning: Tuning, p_difficulty: int, rng_seed: int = 
 		place(b.cell, level.material(b.key), level.colors.get(b.key, Color.WHITE), b.size)
 	total_bricks = left
 	score = p_score
+	points_factor = 1.0
+	heat = 0.0
 	lives = tuning.lives(difficulty)
 	finished = false
 	sandbox = false
@@ -198,7 +204,7 @@ func paddle_width() -> float:
 		factor = tuning.wide_factor
 	elif effects.has("narrow"):
 		factor = tuning.narrow_factor
-	return tuning.paddle_width(difficulty) * clampf(factor, tuning.min_width_factor, tuning.max_width_factor)
+	return tuning.paddle_width(difficulty) * lerpf(1.0, tuning.endless_paddle_factor, heat) * clampf(factor, tuning.min_width_factor, tuning.max_width_factor)
 
 
 ## Without a ball: the speed of a ball that no block has changed.
@@ -211,7 +217,7 @@ func ball_speed(b: Ball = null) -> float:
 	if b and b.boost_left > 0.0:
 		# Fades back smoothly.
 		factor *= lerpf(1.0, b.boost, clampf(b.boost_left / tuning.block_speed_time, 0.0, 1.0))
-	return tuning.ball_speed(difficulty) * tuning.level_speed(level_index) * clampf(factor, tuning.min_speed_factor, tuning.max_speed_factor)
+	return tuning.ball_speed(difficulty) * tuning.level_speed(level_index) * lerpf(1.0, tuning.endless_speed_factor, heat) * clampf(factor, tuning.min_speed_factor, tuning.max_speed_factor)
 
 
 func ball_radius() -> float:
@@ -375,7 +381,7 @@ func apply(id: String) -> void:
 			has_floor = true
 			return
 		"points":
-			score += tuning.bonus_points
+			score += roundi(tuning.bonus_points * points_factor)
 			return
 		"life":
 			lives = mini(lives + 1, 9)
@@ -442,7 +448,7 @@ func remove(cell: Vector2i, chain: Reactions.Chain) -> void:
 		_balls_given += 1
 		drop("multi", pos)
 		return
-	if promised == "" and (capsules.size() >= tuning.max_falling or _rng.randf() >= tuning.drop_chance):
+	if promised == "" and (capsules.size() >= tuning.max_falling or _rng.randf() >= tuning.drop_chance * lerpf(1.0, tuning.endless_drop_factor, heat)):
 		return
 	if chain and chain.drops >= tuning.max_drops_per_chain:
 		if promised != "":
@@ -450,14 +456,14 @@ func remove(cell: Vector2i, chain: Reactions.Chain) -> void:
 		return
 	if chain:
 		chain.drops += 1
-	var bad_share := tuning.bad_share(difficulty, level_index)
+	var bad_share := tuning.bad_share(difficulty, level_index) + tuning.endless_more_bad * heat
 	if promised != "":
 		bad_share = tuning.gift_bad_share if promised == "any" else 0.0
 	drop(PowerUps.pick(_rng, _rng.randf() < bad_share), pos)
 
 
 func add_points(points: int) -> void:
-	score += roundi(points * (tuning.fewer_points_factor if effects.has("fewer") else 1.0))
+	score += roundi(points * points_factor * (tuning.fewer_points_factor if effects.has("fewer") else 1.0))
 
 
 ## Ice that melts keeps its place but becomes another material.

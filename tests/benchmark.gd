@@ -21,7 +21,7 @@ func _run() -> void:
 	if chains:
 		main._on_gm_command("sandbox")
 	else:
-		main._on_chosen("play")
+		main._on_chosen("continue")
 	main.gm.set_bot(true)
 	await create_timer(1.0).timeout
 	var times: Array[float] = []

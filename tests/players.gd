@@ -2,6 +2,7 @@ extends SceneTree
 ## Plays handmade or generated levels like three kinds of people, with power-ups, lives and all help on.
 ## Run parts in parallel:
 ## godot --headless --path . --script res://tests/players.gd -- noob <first index> <count> [games] [difficulty 0-2]
+## Whole games of the arcade or endless mode: -- noob arcade <first game> <games> [difficulty]
 ## One line for each level: win share, seconds for a won game, lives lost, capsules caught, share of the time with a
 ## good effect, share with several balls, longest wait between two hits, hits by the ball for each brick.
 
@@ -22,11 +23,16 @@ var _wait := 0.0
 var _offset := 0.0
 var _wanted: Dictionary = {}
 var _fire := 0.0
+var _sim: GameSim
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	_who = PEOPLE[args[0]]
+	if args[1] in GameRun.MODES:
+		_runs(args)
+		quit()
+		return
 	var games := int(args[3]) if args.size() > 3 else 8
 	var difficulty: int = int(args[4]) if args.size() > 4 else _who.difficulty
 	for index in range(int(args[1]), int(args[1]) + int(args[2])):
@@ -39,11 +45,33 @@ func _initialize() -> void:
 	quit()
 
 
-func _play(index: int, game: int, difficulty: int, sum: Dictionary) -> void:
+## How far whole games get.
+func _runs(args: PackedStringArray) -> void:
+	var difficulty: int = int(args[4]) if args.size() > 4 else _who.difficulty
 	var t := Tuning.new()
-	var level := Generator.make(index, t) if index >= 30 else Level.load_file("res://data/levels/%02d.txt" % (index + 1))
+	for game in range(int(args[2]), int(args[2]) + int(args[3])):
+		seed(hash([args[1], game, args[0]]))
+		var run := GameRun.create(args[1], difficulty, t)
+		var sum := {"won": 0, "time": 0.0, "lost": 0, "caught": 0, "good": 0.0, "many": 0.0, "all": 0.0, "wait": 0.0, "bounces": 0, "bricks": 0}
+		while not run.is_complete() and run.index < 60:
+			var won: int = sum.won
+			_play(run.level_index(), hash([game, run.index]), difficulty, sum, run)
+			if sum.won == won:
+				break
+			run.level_won(_sim)
+		print("%-6s %-7s game %2d  levels %2d  points %6d  %3d min" % [args[0], args[1], game, run.index, _sim.score, sum.all / 60.0])
+
+
+func _play(index: int, game: int, difficulty: int, sum: Dictionary, run: GameRun = null) -> void:
+	var t := Tuning.new()
+	var level := Generator.make(index, t, absi(hash([run.level_seed, index])) if run else -1) if index >= 30 else Level.load_file("res://data/levels/%02d.txt" % (index + 1))
 	var sim := GameSim.new()
-	sim.start(level, t, difficulty, hash([index, game]), 0, index)
+	sim.start(level, t, difficulty, hash([index, game]), run.score if run else 0, index - Generator.FIRST if index >= Generator.FIRST else index)
+	if run:
+		run.apply(sim)
+	elif index >= Generator.FIRST:
+		sim.heat = t.endless_heat(index - Generator.FIRST)
+	_sim = sim
 	sum.bricks = sim.total_bricks
 	var time := 0.0
 	var quiet := 0.0

@@ -92,6 +92,16 @@ $godot = "C:\Apps\Godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe"
 Exit code 0 and "ALL TESTS PASSED" mean everything is fine. `CLAUDE.md` lists the other checks.
 Building needs Godot 4.8 (standard version) and its Windows export templates.
 
+## Game modes
+
+- **Wybór poziomu**: the 30 levels. Beating one opens the next.
+- **Tryb arcade**: all 30 levels in one go for a high score. Opens when all 30 are beaten.
+- **Gra bez końca**: random boards. Gentle at first, much harder from about the 5th board, full strength at the 15th.
+
+In the last two, lives and points carry over, each finished board gives one life back, and losing the last life ends the game.
+The ten best results of each are kept on this computer with a name. An unfinished game waits until next time.
+Points are worth more on "Normalny" and "Trudny".
+
 ## Automatic updates
 
 When the game starts it looks for a newer release on this GitHub page. If there is one, a pop-up offers it: "Zaktualizuj" downloads

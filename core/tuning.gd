@@ -57,6 +57,24 @@ extends Resource
 ## Bad capsules start at zero on level 1 and reach their full share on this level.
 @export_range(1, 30, 1) var full_bad_share_at_level: int = 12
 
+@export_group("Arcade and endless runs")
+## Lives that a completed level gives back, up to the number at the start.
+@export_range(0, 5, 1) var run_lives_back: int = 1
+## Points for the same block compared with "Łatwy".
+@export_range(1, 3, 0.05) var normal_points: float = 1.25
+@export_range(1, 3, 0.05) var hard_points: float = 1.5
+## Each endless board makes points worth this much more.
+@export_range(0, 0.5, 0.01) var endless_points_growth: float = 0.05
+
+@export_group("Endless difficulty")
+## This many boards are a warm-up, then everything below grows until the board where it is at its full strength.
+@export_range(0, 20, 1) var endless_warm_up: int = 3
+@export_range(2, 60, 1) var endless_full_heat_at: int = 15
+@export_range(1, 1.6, 0.05) var endless_speed_factor: float = 1.3
+@export_range(0.5, 1, 0.05) var endless_paddle_factor: float = 0.8
+@export_range(0.2, 1, 0.05) var endless_drop_factor: float = 0.6
+@export_range(0, 0.6, 0.05) var endless_more_bad: float = 0.25
+
 @export_group("Endless levels")
 @export_range(40, 200, 5) var endless_min_bricks: int = 100
 @export_range(60, 300, 5) var endless_max_bricks: int = 175
@@ -206,6 +224,15 @@ func paddle_width(difficulty: int) -> float:
 
 func lives(difficulty: int) -> int:
 	return [easy_lives, normal_lives, hard_lives][difficulty]
+
+
+func run_points(difficulty: int) -> float:
+	return [1.0, normal_points, hard_points][difficulty]
+
+
+## 0 during the warm-up of the endless mode, 1 at full strength. Boards count from 0.
+func endless_heat(board: int) -> float:
+	return clampf(float(board + 1 - endless_warm_up) / maxf(endless_full_heat_at - endless_warm_up, 1.0), 0.0, 1.0)
 
 
 func bad_share(difficulty: int, level_index: int) -> float:
