@@ -1,10 +1,11 @@
 class_name BlockArt
 extends RefCounted
-## Draws every block material for its real size of 24x12 pixels: one bold symbol or pattern on a
+## Draws every block material for its real size, 24x12 pixels for one cell: one bold symbol or pattern on a
 ## clear silhouette with a dark outline. Pictures are made once and kept.
 
-const W := 24
-const H := 12
+## Size of the picture being drawn. Bigger blocks change it for a moment.
+static var W := 24
+static var H := 12
 const OUTLINE := Color("0a0a18")
 
 const SNOWFLAKE: Array[String] = ["....#....", ".#..#..#.", "..#.#.#..", "...###...", "#########", "...###...", "..#.#.#..", ".#..#..#.", "....#...."]
@@ -33,39 +34,54 @@ const SHINY: Array[String] = ["classic", "gummy", "balloon"]
 static var _made: Dictionary[String, ImageTexture] = {}
 
 
-static func texture(id: String, color: Color, damage: int = 0, frame: int = 0) -> ImageTexture:
+static func texture(id: String, color: Color, damage: int = 0, frame: int = 0, size: Vector2i = Vector2i.ONE) -> ImageTexture:
 	var key := "%s %s %d %d" % [id, color.to_html(), damage, frame]
+	if size != Vector2i.ONE:
+		key += str(size)
 	if not _made.has(key):
-		_made[key] = ImageTexture.create_from_image(image(id, color, damage, frame))
+		_made[key] = ImageTexture.create_from_image(image(id, color, damage, frame, size))
 	return _made[key]
 
 
 ## Animation pictures. The bell has three positions: left, middle and right.
-static func frames(id: String) -> Array:
+static func frames(id: String, size: Vector2i = Vector2i.ONE) -> Array:
 	if id == "bell":
 		return [-1, 0, 1]
-	return range(3 if id in SHINY else int(Materials.TABLE[id].get("frames", 1)))
+	# The light needs two steps for each cell across and one for each cell down.
+	return range(size.x * 2 + size.y if id in SHINY else int(Materials.TABLE[id].get("frames", 1)))
 
 
 static func prepare(blocks: Array) -> void:
 	var seen := {}
 	for block: GameSim.Block in blocks:
-		if not seen.has([block.id, block.color]):
-			seen[[block.id, block.color]] = true
-			_prepare(block.id, block.color)
+		if not seen.has([block.id, block.color, block.size]):
+			seen[[block.id, block.color, block.size]] = true
+			_prepare(block.id, block.color, block.size)
 	if blocks.any(func(b: GameSim.Block) -> bool: return b.id == "ice"):
 		_prepare("water", Color(Materials.TABLE.water.color as String))
 	for frame in 3:
 		texture("burning", Color.ORANGE, 0, frame)
 
 
-static func _prepare(id: String, color: Color) -> void:
+static func _prepare(id: String, color: Color, size: Vector2i = Vector2i.ONE) -> void:
 	for damage in Materials.hits(id):
-		for frame: int in frames(id):
-			texture(id, color, damage, frame)
+		for frame: int in frames(id, size):
+			texture(id, color, damage, frame, size)
 
 
-static func image(id: String, color: Color, damage: int = 0, frame: int = 0) -> Image:
+static func image(id: String, color: Color, damage: int = 0, frame: int = 0, size: Vector2i = Vector2i.ONE) -> Image:
+	if size != Vector2i.ONE:
+		if Materials.STRETCHES.has(id):
+			W = 24 * size.x
+			H = 12 * size.y
+			var big := image(id, color, damage, frame)
+			W = 24
+			H = 12
+			return big
+		# Symbols grow with the block, in whole pixels.
+		var img := image(id, color, damage, frame)
+		img.resize(W * size.x, H * size.y, Image.INTERPOLATE_NEAREST)
+		return img
 	var img := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
 	var light := color.lerp(Color.WHITE, 0.55)
 	var dark := color.lerp(Color("101030"), 0.45)
@@ -91,9 +107,9 @@ static func _pixel(id: String, x: int, y: int, color: Color, light: Color, dark:
 		bevel = dark
 	match id:
 		"classic":
-			if y >= 7 and (x + y) % 2 == 0 and bevel == color:
+			if y >= H - 5 and (x + y) % 2 == 0 and bevel == color:
 				return color.lerp(dark, 0.5)
-			return Color.WHITE if y == 3 and x > 2 and x < 9 else bevel
+			return Color.WHITE if y == 3 and x > 2 and x < W * 3 / 8 else bevel
 		"wood":
 			# A long splinter is missing after the first hit.
 			if damage > 0 and y <= 3 and x > 12 - y * 2 and x < 19 - y:
@@ -133,7 +149,7 @@ static func _pixel(id: String, x: int, y: int, color: Color, light: Color, dark:
 		"glass":
 			if y == 1 or y == H - 2 or x == 1 or x == W - 2:
 				return Color(light.lerp(Color.WHITE, 0.6), 1.0)
-			if x + y == 11 or x + y == 12 or x + y == 18:
+			if (x + y) % 34 in [11, 12, 18]:
 				return Color(1, 1, 1, 0.95)
 			return Color(color, 0.55)
 		"balloon":
@@ -163,9 +179,10 @@ static func _pixel(id: String, x: int, y: int, color: Color, light: Color, dark:
 			var side := mini(y - 1, H - 2 - y)
 			if edge + side < 3:
 				return none
-			if damage > 0 and Vector2(x - 21, (y - 3) * 1.1).length() < 6.0:
+			if damage > 0 and Vector2(x - W + 3, (y - 3) * 1.1).length() < 6.0:
 				return none
-			if Vector2(x - 6, y - 4).length() < 1.6 or Vector2(x - 12, y - 7).length() < 1.2 or Vector2(x - 17, y - 4).length() < 1.2:
+			var sugar := Vector2(x % 24, y % 12)
+			if sugar.distance_to(Vector2(6, 4)) < 1.6 or sugar.distance_to(Vector2(12, 7)) < 1.2 or sugar.distance_to(Vector2(17, 4)) < 1.2:
 				return Color(light.lerp(Color.WHITE, 0.4), 0.95)
 			return Color(light if edge + side == 3 or y == 1 else (dark if y == H - 2 else color), 0.8)
 		"honey":
@@ -223,7 +240,7 @@ static func _shine(img: Image, frame: int) -> void:
 	for y in range(1, H - 1):
 		for x in range(1, W - 1):
 			var c := img.get_pixel(x, y)
-			if c.a > 0.0 and posmod(x + y - frame * 12, 48) < 7:
+			if c.a > 0.0 and x + y >= frame * 12 and x + y < frame * 12 + 7:
 				img.set_pixel(x, y, Color(c.lerp(Color.WHITE, 0.6), c.a))
 
 

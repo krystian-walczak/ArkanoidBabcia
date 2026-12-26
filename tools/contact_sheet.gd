@@ -29,16 +29,11 @@ class Sheet:
 			draw_string(font, at + Vector2(8, 24), "%d. %s" % [number, level.title], HORIZONTAL_ALIGNMENT_LEFT, -1, 24)
 			draw_string(font, at + Vector2(330, 22), "%d bricks  %s" % [level.destructible_count(), ", ".join(types.keys())],
 				HORIZONTAL_ALIGNMENT_RIGHT, 286, 17, Color("ffd23f"))
-			var art := {}
-			for y in level.rows.size():
-				for x in Level.COLS:
-					var key := level.rows[y][x]
-					if key == ".":
-						continue
-					if not art.has(key):
-						art[key] = BlockArt.texture(level.material(key), Materials.color_for(level.material(key), level.colors[key]))
-						_art.append(art[key])
-					draw_texture(art[key], at + Vector2(0, 36) + Vector2(x, y) * GameSim.CELL)
+			for b in level.blocks():
+				var id := level.material(b.key)
+				var art := BlockArt.texture(id, Materials.color_for(id, level.colors[b.key]), 0, 0, b.size)
+				_art.append(art)
+				draw_texture(art, at + Vector2(0, 36) + Vector2(b.cell) * GameSim.CELL)
 
 
 func _initialize() -> void:

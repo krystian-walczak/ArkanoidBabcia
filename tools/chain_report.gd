@@ -11,12 +11,10 @@ func _initialize() -> void:
 		var level := Level.load_file("res://data/levels/%02d.txt" % number)
 		var used := {}
 		var hits := 0
-		for row in level.rows:
-			for key in row:
-				if key != ".":
-					var id := level.material(key)
-					used[id] = true
-					hits += 0 if Materials.is_solid(id) else Materials.hits(id)
+		for b in level.blocks():
+			var id := level.material(b.key)
+			used[id] = true
+			hits += 0 if Materials.is_solid(id) else Materials.hits(id)
 		if not level.errors.is_empty():
 			print("%02d ERRORS: %s" % [number, ", ".join(level.errors)])
 			continue

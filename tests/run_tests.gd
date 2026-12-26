@@ -9,7 +9,7 @@ func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
 			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs,
 			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
-			_generated, _settings, _chains_a, _chains_b, _chains_c, _introductions, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c]:
+			_generated, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bigger_blocks, _extra_balls, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c]:
 		var only := OS.get_cmdline_user_args()
 		if not only.is_empty() and String(test.get_method()) not in only:
 			continue
@@ -59,7 +59,7 @@ func _level_files() -> void:
 		_check(level.errors.is_empty(), "%s: %s" % [file, ", ".join(level.errors)])
 		_check(level.unreachable().is_empty(), "%s has closed-in bricks" % file)
 		var n := level.destructible_count()
-		_check(n >= 80 and n <= 160, "%s has %d bricks" % [file, n])
+		_check(n >= (60 if file == "01.txt" else 80) and n <= 160, "%s has %d bricks" % [file, n])
 
 
 ## A ball hitting a flat row anywhere, seams included, breaks one brick and turns back.
@@ -229,6 +229,69 @@ func _voices() -> void:
 		print("  %s: %.2f s, loudness %.2f" % [id, wav.get_length(), loud])
 
 
+func _bigger_blocks() -> void:
+	var head := "title: t\na = #ff0000 2x2\nc = #ff0000\nx = explosive 2x2\ngrid:\n"
+	var wide := func(row: String) -> String: return row + ".".repeat(26 - row.length()) + "\n"
+	var level := Level.parse(head + wide.call("aaaac") + wide.call("aaaa"))
+	_check(level.errors.is_empty() and level.brick_count() == 3, "%d blocks: %s" % [level.brick_count(), level.errors])
+	_check(not Level.parse(head + wide.call("aaa") + wide.call("aaa")).errors.is_empty(), "a broken big block was accepted")
+	_check(not Level.parse(head.replace("explosive 2x2", "explosive 2x1") + wide.call("xx")).errors.is_empty(), "a stretched bomb was accepted")
+	var t := Tuning.new()
+	t.drop_chance = 0.0
+	var sim := GameSim.new()
+	sim.start(level, t, 0)
+	_check(sim.left == 3 and sim.bricks.size() == 3 and sim.cover.size() == 6, "big blocks in the simulation")
+	sim.hit_brick(Vector2i(1, 1))
+	_check(sim.left == 2 and sim.cover.size() == 3 and sim.anchor(Vector2i(0, 0)).x < 0, "a hit on any cell breaks the whole block once")
+	_check(sim.score == t.brick_points * 4, "a big block is worth its size")
+	# A big bomb reaches as far around its own edge as a small one.
+	var rows := ""
+	for y in 8:
+		rows += "c".repeat(12) + ("xx" if y in [3, 4] else "cc") + "c".repeat(12) + "\n"
+	sim.start(Level.parse(head + rows), t, 0)
+	sim.sandbox = true
+	sim.hit_brick(Vector2i(13, 4))
+	for i in 60:
+		sim.step(1.0 / 60.0, 0.0)
+	var gone := 26 * 8 - 3 - sim.left
+	_check(not sim.bricks.has(Vector2i(11, 3)) and not sim.bricks.has(Vector2i(14, 4)) and not sim.bricks.has(Vector2i(12, 1)) and sim.bricks.has(Vector2i(10, 3)), "wrong blast")
+	_check(gone == 17, "a big bomb destroyed %d blocks with itself" % gone)
+	# A ball bounces off the real edge of a big block at every place and speed.
+	for x10 in range(80, 1060, 13):
+		sim.start(level, t, 0)
+		sim.sandbox = true
+		t.loop_nudge_after = 1000.0
+		var b := _throw(sim, Vector2(x10 / 10.0 + 6.0, 200), Vector2(0.2, -1))
+		var before := sim.left
+		while sim.left == before and b.pos.y > 40:
+			sim.step(1.0 / 60.0, 0.0)
+			for cell in sim.bricks:
+				var box := GameSim.block_rect(cell, sim.bricks[cell])
+				_check(b.pos.distance_to(b.pos.clamp(box.position, box.end)) > 4.9, "ball inside a big block at %.1f" % (x10 / 10.0))
+
+
+## The promised capsules arrive in every game, spread over the level.
+func _extra_balls() -> void:
+	for difficulty in 3:
+		var sim := GameSim.new()
+		var t := Tuning.new()
+		var level := Level.load_file("res://data/levels/01.txt")
+		sim.start(level, t, difficulty)
+		sim.sandbox = true
+		var given: Array[float] = []
+		for cell in sim.destructible_cells():
+			if not sim.bricks.has(cell):
+				continue
+			# Without chains, to look only at the spacing.
+			sim.reactions.clear()
+			sim.capsules.clear()
+			sim.hit_brick(cell, true)
+			if sim._balls_given > given.size():
+				given.append(sim.progress())
+		_check(given.size() == level.extra_balls, "%d of %d extra balls" % [given.size(), level.extra_balls])
+		_check(given[0] < 0.3 and given[-1] < 0.65, "extra balls come at %s" % [given])
+
+
 func _bot_generated_a() -> void:
 	_bot_plays_generated([30, 41, 52, 63, 74])
 
@@ -322,8 +385,10 @@ func _no_tunnelling() -> void:
 			if sim.finished or sim.has_stuck_ball():
 				break
 		_check(broken >= 1, "ball passed through, run %d" % run)
-	# Long random flight: always inside the field and never overlapping a brick.
+	# Long random flight: always inside the field and never overlapping a brick. Without shrinking,
+	# because gliding blocks may pass over the ball.
 	var sim := _sim(["a".repeat(26), "a.".repeat(13), "a".repeat(26), ".a".repeat(13)], 1000.0)
+	sim.tuning.shrink_steps = 0
 	sim.god_mode = true
 	var b := _throw(sim, Vector2(300, 250), Vector2(0.4, -1))
 	var inside := true

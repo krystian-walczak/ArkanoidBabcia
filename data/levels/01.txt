@@ -1,23 +1,31 @@
-// One character per block, "." is empty. 26 cells per row, up to 14 rows.
+// One character per cell, "." is empty. 26 cells per row, up to 14 rows.
 // Colour, material, or both: see core/materials.gd. Without a material it is a classic block.
+// A size such as 2x1 makes bigger blocks: 2 cells wide, 1 high. Draw all of their cells.
+// "extra balls" is the number of multi-ball capsules this level gives for certain.
 title: Kwiatki
-r = #ff3048
-y = #ffe030 glass
-p = #ff70d0 gummy
-b = #4890ff gummy
-g = #28c848
+extra balls: 4
+r = #ff3048 2x2
+Y = #ffe030 glass 2x2
+X = explosive 2x2
+p = #ff70d0 2x1
+b = #4890ff 2x1
+y = #ffe030 glass 2x1
+x = explosive
+G = #28c848 2x2
+g = #28c848 2x1
+l = #28c848
 
 grid:
-..........rr..rr..........
-.........rrrrrrrr.........
-.........rrryyrrr.........
-..p.p.....ryyyyr.....b.b..
-.ppppp...rrryyrrr...bbbbb.
-.ppypp...rrrrrrrr...bbybb.
-.ppppp....rr..rr....bbbbb.
-..p.p.......gg.......b.b..
-...g.....g..gg..g.....g...
-.g.g.....gg.gg.gg.....g.g.
-.ggg......gggggg......ggg.
-...g........gg........g...
-...g........gg........g...
+..........rrrrrr..........
+..........rrrrrr..........
+..pppp..rrYYXXYYrr..bbbb..
+.ppxxpp.rrYYXXYYrr.bbxxbb.
+.ppyypp...rrrrrr...bbyybb.
+..pppp....rrrrrr....bbbb..
+...gg.......GG.......gg...
+.l.gg.l.....GG.....l.gg.l.
+.llggll..ll.GG.ll..llggll.
+...gg.....llGGll.....gg...
+...gg......xGGx......gg...
+............GG............
+ggllgg.llggllllggll.ggllgg

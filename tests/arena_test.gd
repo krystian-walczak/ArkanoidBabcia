@@ -10,7 +10,7 @@ var _failures := 0
 
 func _initialize() -> void:
 	var only := OS.get_cmdline_user_args()
-	for test: Callable in [_rules, _spread_out, _not_in_chain, _shape, _full_walls, _steel, _help_later, _corners, _honey, _fuzz_a, _fuzz_b, _fuzz_c, _fuzz_d]:
+	for test: Callable in [_rules, _spread_out, _big_blocks, _not_in_chain, _shape, _full_walls, _steel, _help_later, _corners, _honey, _fuzz_a, _fuzz_b, _fuzz_c, _fuzz_d]:
 		if not only.is_empty() and String(test.get_method()) not in only:
 			continue
 		var checks := _checks
@@ -66,18 +66,18 @@ func _run(sim: GameSim, seconds: float) -> Array[int]:
 
 
 func _rules() -> void:
-	# Two blocks far apart, never hit: a step after 6 s, not before.
+	# Two blocks far apart, never hit: a step after 4 s, not before.
 	var sim := _sim({Vector2i(0, 0): "classic", Vector2i(25, 0): "classic"})
 	_idle(sim)
-	_check(GameSim.Ev.SHRINK not in _run(sim, 5.9), "shrank too early")
-	_check(GameSim.Ev.SHRINK in _run(sim, 0.3), "did not shrink after 6 s")
-	# Too many blocks: 11% of the level, or 9 blocks.
+	_check(GameSim.Ev.SHRINK not in _run(sim, 3.9), "shrank too early")
+	_check(GameSim.Ev.SHRINK in _run(sim, 0.3), "did not shrink after 4 s")
+	# Too many blocks: more than 16.
 	var many := {}
-	for i in 9:
-		many[Vector2i(i * 2, 0)] = "classic"
+	for i in 17:
+		many[Vector2i(i, 0)] = "classic"
 	sim = _sim(many)
 	_idle(sim, 600.0)
-	_check(GameSim.Ev.SHRINK not in _run(sim, 10.0), "shrank with 9 blocks")
+	_check(GameSim.Ev.SHRINK not in _run(sim, 10.0), "shrank with 17 blocks")
 	# A held ball stops the clock.
 	sim = _sim({Vector2i(0, 0): "classic", Vector2i(25, 0): "classic"})
 	_check(GameSim.Ev.SHRINK not in _run(sim, 20.0), "shrank before the launch")
@@ -92,16 +92,54 @@ func _rules() -> void:
 	_run(sim, 9.0)
 	_check(sim.wall_left > GameSim.LEFT, "walls did not move")
 	sim.start(sim.level, sim.tuning, 0)
-	_check(sim.wall_left == GameSim.LEFT and sim.wall_right == GameSim.RIGHT and sim.ceiling == GameSim.TOP and sim.shrunk == 0 and not sim.gliding(), "the arena was not restored")
+	_check(sim.wall_left == GameSim.LEFT and sim.wall_right == GameSim.RIGHT and sim.shrunk == 0 and not sim.gliding(), "the arena was not restored")
 
 
 func _spread_out() -> void:
-	var sim := _sim({Vector2i(0, 0): "classic", Vector2i(1, 0): "classic"})
-	_idle(sim)
-	_check(GameSim.Ev.SHRINK not in _run(sim, 10.0), "shrank for two neighbours")
+	var sim := _sim({Vector2i(12, 0): "classic", Vector2i(13, 5): "classic"})
+	_idle(sim, 200.0)
+	_check(GameSim.Ev.SHRINK not in _run(sim, 10.0), "shrank although all blocks are in the middle")
 	sim = _sim({Vector2i(0, 0): "classic"})
 	_idle(sim)
-	_check(GameSim.Ev.SHRINK in _run(sim, 6.2), "a single block should count")
+	_check(GameSim.Ev.SHRINK in _run(sim, 4.2), "a single block should count")
+
+
+## Bigger blocks and a full row: nothing overlaps, everything stays inside.
+func _big_blocks() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var wider := 0
+	for run in 1000:
+		var sim := _sim({})
+		for i in 200:
+			var size := Vector2i(rng.randi_range(1, 4), rng.randi_range(1, 3))
+			var cell := Vector2i(rng.randi_range(0, 26 - size.x), rng.randi_range(0, 14 - size.y))
+			var used := 0
+			for c in sim.bricks:
+				used += sim.bricks[c].size.x * sim.bricks[c].size.y
+			if sim.left < 16 and used + size.x * size.y <= GameSim.MAX_GROUP_CELLS:
+				sim.place(cell, "classic", Color.RED, size)
+		_covers(sim)
+		var count := sim.left
+		sim.shrink_now()
+		_check(sim.left == count, "blocks lost: %d of %d" % [sim.left, count])
+		_covers(sim)
+		while sim.gliding():
+			sim.step(1.0 / 60.0, 0.0)
+		_inside(sim, "run %d" % run)
+		for cell in sim.bricks:
+			wider += int(cell.x < 9 or cell.x + sim.bricks[cell].size.x > 17)
+	print("  %d big blocks beside the group" % wider)
+
+
+## Every cell belongs to exactly one block.
+func _covers(sim: GameSim) -> void:
+	var owner := {}
+	for cell in sim.bricks:
+		for c in GameSim.cells_of(cell, sim.bricks[cell].size):
+			_check(not owner.has(c) and sim.anchor(c) == cell, "cell %s has two blocks" % c)
+			owner[c] = cell
+	_check(owner.size() == sim.bricks.size() + sim.cover.size(), "old cells remain")
 
 
 func _not_in_chain() -> void:
@@ -127,11 +165,14 @@ func _not_in_chain() -> void:
 
 
 func _shape() -> void:
-	for count in range(1, 9):
+	for count in range(1, 17):
 		var blocks := {}
 		for i in count:
 			blocks[Vector2i((i * 11) % 26, (i * 5) % 14)] = "concrete" if i % 2 else "gummy"
 		var sim := _sim(blocks)
+		var rows := {}
+		for cell in sim.bricks:
+			rows[sim.bricks[cell]] = cell.y
 		var damaged: GameSim.Block = sim.bricks.values()[0]
 		damaged.hits = 1
 		var before := sim.bricks.values()
@@ -144,7 +185,9 @@ func _shape() -> void:
 				_inside(sim, "%d blocks, step %d" % [count, step])
 			for cell in sim.bricks:
 				_check(sim.bricks[cell].offset == Vector2.ZERO, "a block stopped between cells")
-			_check(sim._spread() <= 90.0, "%d blocks are not compact" % count)
+			for cell in sim.bricks:
+				_check(cell.x >= 9 and cell.x <= 16, "%d blocks: column %d is not in the middle" % [count, cell.x])
+				_check(cell.y == rows[sim.bricks[cell]], "%d blocks: a block changed its row" % count)
 			sim.shrink_now()
 		_check(damaged.hits == 1 and damaged in sim.bricks.values(), "damage changed")
 		_check(sim.shrunk == 3, "%d steps" % sim.shrunk)
@@ -180,7 +223,7 @@ func _full_walls() -> void:
 func _steel() -> void:
 	var sim := _sim({Vector2i(0, 0): "wood", Vector2i(20, 3): "classic", Vector2i(5, 5): "steel", Vector2i(6, 5): "steel"})
 	_idle(sim, 600.0)
-	var found := _run(sim, 6.3)
+	var found := _run(sim, 4.3)
 	_check(found.count(GameSim.Ev.FADE) == 2, "steel should fade")
 	_check(sim.bricks.size() == 2 and sim.left == 2, "%d blocks remain" % sim.bricks.size())
 
@@ -244,7 +287,7 @@ func _inside(sim: GameSim, where: String) -> bool:
 	var before := _failures
 	var r := sim.ball_radius()
 	for b in sim.balls:
-		_check(b.pos.x >= sim.wall_left + r - 0.01 and b.pos.x <= sim.wall_right - r + 0.01 and b.pos.y >= sim.ceiling + r - 0.01, "ball outside at %s: %s" % [b.pos, where])
+		_check(b.pos.x >= sim.wall_left + r - 0.01 and b.pos.x <= sim.wall_right - r + 0.01 and b.pos.y >= GameSim.TOP + r - 0.01, "ball outside at %s: %s" % [b.pos, where])
 		_check(absf(b.dir.length() - 1.0) < 0.001 and b.dir.is_finite(), "ball direction %s: %s" % [b.dir, where])
 	var half := sim.paddle_width() * 0.5
 	_check(sim.paddle_x - half >= sim.wall_left - 0.01 and sim.paddle_x + half <= sim.wall_right + 0.01, "paddle outside: " + where)
@@ -252,7 +295,7 @@ func _inside(sim: GameSim, where: String) -> bool:
 		_check(c.pos.x >= sim.wall_left + 13.9 and c.pos.x <= sim.wall_right - 13.9, "capsule outside: " + where)
 	for cell in sim.bricks:
 		var rect := GameSim.block_rect(cell, sim.bricks[cell])
-		_check(rect.position.x >= sim.wall_left - 0.01 and rect.end.x <= sim.wall_right + 0.01 and rect.position.y >= sim.ceiling, "block outside: " + where)
+		_check(rect.position.x >= sim.wall_left - 0.01 and rect.end.x <= sim.wall_right + 0.01 and rect.position.y >= GameSim.TOP, "block outside: " + where)
 	return _failures == before
 
 
@@ -286,6 +329,8 @@ func _fuzz(number: int) -> void:
 			blocks[Vector2i(rng.randi_range(0, 25), rng.randi_range(0, 13))] = ids[rng.randi() % ids.size()]
 		blocks[Vector2i(rng.randi_range(0, 25), rng.randi_range(0, 13))] = "classic"
 		var sim := _sim(blocks, rng.randi_range(0, 2))
+		for i in rng.randi_range(0, 3):
+			sim.place(Vector2i(rng.randi_range(0, 24), rng.randi_range(0, 12)), ids[rng.randi() % ids.size()], Color.RED, Vector2i(2, 2))
 		sim.tuning.shrink_after = rng.randf_range(0.5, 6.0)
 		sim.tuning.loop_nudge_after = Tuning.new().loop_nudge_after
 		sim.god_mode = game % 2 == 0

@@ -90,7 +90,7 @@ func arena_shrinks() -> void:
 
 func steel_fades(cell: Vector2i, block: GameSim.Block) -> void:
 	_looks.erase(block)
-	_fading.append({"rect": GameSim.cell_rect(cell), "time": FADE_TIME, "picture": BlockArt.texture(block.id, block.color)})
+	_fading.append({"rect": GameSim.block_rect(cell, block), "time": FADE_TIME, "picture": BlockArt.texture(block.id, block.color, 0, 0, block.size)})
 
 
 func brick_cracked(cell: Vector2i, block: GameSim.Block) -> void:
@@ -102,8 +102,9 @@ func debris(cell: Vector2i, block: GameSim.Block, share: float) -> void:
 	var kind: Array = DEBRIS[Materials.TABLE[block.id].debris]
 	var center := GameSim.block_rect(cell, block).get_center()
 	var colors: Array = kind[6]
-	for i in ceili(kind[0] * share * sim.tuning.particle_amount):
-		_add_particle(center + Vector2(randf_range(-9, 9), randf_range(-3, 3)),
+	var area := Vector2(block.size)
+	for i in ceili(kind[0] * share * sim.tuning.particle_amount * sqrt(area.x * area.y)):
+		_add_particle(center + Vector2(randf_range(-9, 9), randf_range(-3, 3)) * area,
 			Vector2(randf_range(-1, 1) * kind[2], randf_range(-1, 0.4) * kind[2] * 0.7 - kind[3]),
 			block.color if colors.is_empty() else Color(colors[i % colors.size()] as String), kind[5] * randf_range(0.7, 1.1), kind[1], kind[4])
 
@@ -311,8 +312,8 @@ func _make_look(block: GameSim.Block) -> Look:
 	look.id = block.id
 	look.hits = block.hits
 	look.speed = ANIMATION.get(block.id, 0.0)
-	for frame in BlockArt.frames(block.id):
-		look.frames.append(BlockArt.texture(block.id, block.color, Materials.hits(block.id) - block.hits, frame))
+	for frame in BlockArt.frames(block.id, block.size):
+		look.frames.append(BlockArt.texture(block.id, block.color, Materials.hits(block.id) - block.hits, frame, block.size))
 	return look
 
 
@@ -329,9 +330,9 @@ func _draw_block(cell: Vector2i, block: GameSim.Block) -> void:
 		frame = posmod(int(_time * look.speed + cell.x * 0.7 + cell.y * 1.3), look.frames.size())
 	elif block.id == "bell":
 		frame = 1
-	elif look.frames.size() == 3:
-		# The light needs two pictures to cross a block, then it moves on to the next one.
-		frame = clampi(int(fmod(_time * SHINE_SPEED, SHINE_GAP) - cell.x * 2 - cell.y) + 1, 0, 3) % 3
+	elif block.id in BlockArt.SHINY:
+		# The light crosses this block step by step, then it moves on to the next one.
+		frame = clampi(int(fmod(_time * SHINE_SPEED, SHINE_GAP) - cell.x * 2 - cell.y) + 1, 0, look.frames.size()) % look.frames.size()
 	if _touched.has(cell):
 		var swing := sin(_touched[cell] * 40.0) * _touched[cell] / WOBBLE_TIME
 		if block.id == "bell":
@@ -382,11 +383,11 @@ func _draw_frame() -> void:
 	draw_rect(Rect2(0, 0, 640, 24), Color("141a34"))
 	var left := roundf(sim.wall_left) - 8.0
 	var right := roundf(sim.wall_right)
-	var top := roundf(sim.ceiling)
+	var top := GameSim.TOP
 	var width := right + 8.0 - left
-	if left > 0.0 or top > GameSim.TOP:
+	if left > 0.0:
 		# The photo stays visible outside the smaller arena, only calmer.
-		for outside: Rect2 in [Rect2(0, 24, 640, top - 28), Rect2(0, top - 4, left, 364 - top), Rect2(right + 8, top - 4, 632 - right, 364 - top)]:
+		for outside: Rect2 in [Rect2(0, 24, left, 336), Rect2(right + 8, 24, 632 - right, 336)]:
 			draw_rect(outside, OUTSIDE)
 	draw_rect(Rect2(left, top - 4, width, 1), WALL_LIGHT)
 	draw_rect(Rect2(left, top - 3, width, 2), WALL_MID)

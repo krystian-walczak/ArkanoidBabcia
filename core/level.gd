@@ -10,6 +10,10 @@ var colors: Dictionary[String, Color] = {}
 ## Material for each character, see core/materials.gd.
 var types: Dictionary[String, String] = {}
 var rows: PackedStringArray = []
+## Size in cells for characters that stand for bigger blocks. The picture still shows every cell.
+var sizes: Dictionary[String, Vector2i] = {}
+## Multi-ball capsules that this level gives for certain, spread over its blocks.
+var extra_balls := 0
 var errors: PackedStringArray = []
 
 
@@ -34,11 +38,18 @@ static func parse(text: String) -> Level:
 			in_grid = true
 		elif line.begins_with("title:"):
 			level.title = line.trim_prefix("title:").strip_edges()
+		elif line.begins_with("extra balls:"):
+			level.extra_balls = clampi(int(line.trim_prefix("extra balls:")), 0, 9)
 		elif line.contains("="):
 			var parts := line.split("=")
 			var key := parts[0].strip_edges()
 			# "#e8384f", "#e8384f glass" or just "wood", because some materials have a fixed colour.
+			# A size such as 2x1 may stand at the end.
 			var words := parts[1].strip_edges().split(" ", false)
+			var size := words[-1].split("x")
+			if size.size() == 2 and size[0].is_valid_int() and size[1].is_valid_int():
+				level.sizes[key] = Vector2i(int(size[0]), int(size[1]))
+				words.remove_at(words.size() - 1)
 			var id := Materials.canonical(words[-1] if not words[-1].begins_with("#") else "classic")
 			level.types[key] = id
 			var own: String = Materials.TABLE[id].color if Materials.TABLE.has(id) else "ff00ff"
@@ -51,19 +62,34 @@ func material(key: String) -> String:
 	return Materials.canonical(types.get(key, "classic"))
 
 
+## Every block with its top left cell, character and size. Bigger blocks are found from the top left.
+func blocks() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var used: Dictionary[Vector2i, bool] = {}
+	for y in rows.size():
+		for x in rows[y].length():
+			var cell := Vector2i(x, y)
+			var key := rows[y][x]
+			if key == "." or used.has(cell):
+				continue
+			var size: Vector2i = sizes.get(key, Vector2i.ONE)
+			if size != Vector2i.ONE:
+				for c in GameSim.cells_of(cell, size):
+					if c.y >= rows.size() or c.x >= rows[c.y].length() or rows[c.y][c.x] != key or used.has(c):
+						# Not a whole block, _validate() reports it.
+						size = Vector2i.ONE
+				for c in GameSim.cells_of(cell, size):
+					used[c] = true
+			found.append({"cell": cell, "key": key, "size": size})
+	return found
+
+
 func brick_count() -> int:
-	var count := 0
-	for row in rows:
-		count += row.length() - row.count(".")
-	return count
+	return blocks().size()
 
 
 func destructible_count() -> int:
-	var count := 0
-	for row in rows:
-		for key in row:
-			count += int(key != "." and not Materials.is_solid(material(key)))
-	return count
+	return blocks().filter(func(b: Dictionary) -> bool: return not Materials.is_solid(material(b.key))).size()
 
 
 ## Bricks that a ball could never reach because solid bricks close them in.
@@ -92,6 +118,15 @@ func _validate() -> void:
 	for key in types:
 		if not Materials.TABLE.has(Materials.canonical(types[key])):
 			errors.append("unknown brick type '%s'" % types[key])
+	for key in sizes:
+		var size := sizes[key]
+		if size.x < 1 or size.y < 1 or size.x > 4 or size.y > 3:
+			errors.append("size of '%s' must be 1x1 to 4x3" % key)
+		elif size.x != size.y and not Materials.STRETCHES.has(material(key)):
+			errors.append("%s blocks can only be 2x2 or 3x3" % material(key))
+	for b in blocks():
+		if b.size != sizes.get(b.key, Vector2i.ONE):
+			errors.append("the block '%s' at column %d, row %d is not whole" % [b.key, b.cell.x + 1, b.cell.y + 1])
 	if title.is_empty():
 		errors.append("missing title")
 	if rows.is_empty() or rows.size() > ROWS:

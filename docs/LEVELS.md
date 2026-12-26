@@ -5,7 +5,7 @@ of blocks it clears are for the best single trigger; "reachable" is the longest 
 
 | Level | Title | Blocks | Hits | Largest chain | Clears | Reachable chain (column, row) | Materials |
 |---|---|---|---|---|---|---|---|
-| 1 | Kwiatki | 122 | 158 | 0 | 0% | 0 at (0, 0) | classic, glass, gummy |
+| 1 | Kwiatki | 86 | 86 | 3 | 13% | 0 at (0, 0) | classic, glass, explosive |
 | 2 | Serce | 114 | 114 | 0 | 0% | 0 at (0, 0) | classic, glass, balloon, gift |
 | 3 | Domek | 122 | 128 | 3 | 11% | 3 at (8, 11) | classic, clay, glass, explosive |
 | 4 | Jabłko | 116 | 123 | 6 | 24% | 6 at (12, 12) | gummy, wood, classic, glass, honey, explosive |

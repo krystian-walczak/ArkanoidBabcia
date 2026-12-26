@@ -74,6 +74,8 @@ grid:
 
 - A row has exactly 26 characters and there are at most 14 rows. A dot is an empty space.
 - Use 80-160 bricks. They are twice as wide as tall.
+- A size at the end makes bigger blocks: `r = #e8384f 2x2`. Fill all of their cells with the letter.
+- `extra balls: 4` under the title promises four multi-ball power-ups in that level.
 - Materials are listed in `core/materials.gd` and shown in `docs/blocks.png`. Without one it is a classic block.
   Glass, balloon, gummy and classic blocks take any colour, the others have their own. Use at most 6 in one level.
 - Steel never breaks: use little, and never close other blocks in.

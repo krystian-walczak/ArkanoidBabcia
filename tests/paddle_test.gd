@@ -258,7 +258,8 @@ func _fuzz() -> void:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = game
 			var sim := _sim(game % 3)
-			sim.god_mode = true
+			# The sandbox goes on after the only block is gone.
+			sim.sandbox = true
 			sim.tuning.loop_nudge_after = 4.0
 			sim.primary()
 			var trail := 0.0

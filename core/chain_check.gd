@@ -21,7 +21,7 @@ static func measure(level: Level) -> Dictionary:
 		var result := run(level, tuning, cell)
 		if result.destroyed > best.destroyed:
 			best = result
-		if direct.has(cell) and result.length > reachable.length:
+		if GameSim.cells_of(cell, probe.bricks[cell].size).any(func(c: Vector2i) -> bool: return direct.has(c)) and result.length > reachable.length:
 			reachable = result
 	return {"best": best, "reachable": reachable}
 

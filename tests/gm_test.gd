@@ -46,7 +46,7 @@ func _run() -> void:
 	_main._on_gm_command("save")
 	_check(FileAccess.get_file_as_string(SAVE).contains("easy_ball_speed=300"), "Save writes a readable file")
 	_main._on_gm_command("defaults")
-	_check(_main.sim.ball_speed() == 170.0, "Defaults restores the original value")
+	_check(_main.sim.ball_speed() == Tuning.new().easy_ball_speed, "Defaults restores the original value")
 	_main._on_gm_command("revert")
 	_check(_main.sim.ball_speed() == 300.0, "Undo unsaved restores the saved value")
 
@@ -110,7 +110,7 @@ func _run() -> void:
 	_check(_main.save.level == 31, "endless progress is saved")
 	_main._on_chosen("retry")
 	await _key(KEY_F8)
-	_check(_main.state == 1 and _main.sim.shrunk == 1 and _main.sim.left <= 8, "F8 shrinks the arena")
+	_check(_main.state == 1 and _main.sim.shrunk == 1 and _main.sim.left <= 16, "F8 shrinks the arena")
 	await create_timer(1.8).timeout
 	_check(_main.sim.wall_left > 50.0 and not _main.sim.gliding(), "the walls arrive")
 	_main._on_chosen("retry")

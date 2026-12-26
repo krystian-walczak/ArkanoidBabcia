@@ -4,23 +4,25 @@ extends Resource
 ## Defaults live here; saved changes go to a readable tuning.cfg that overrides them.
 
 @export_group("Łatwy")
-@export_range(80, 400, 5) var easy_ball_speed: float = 170.0
+@export_range(80, 400, 5) var easy_ball_speed: float = 190.0
 @export_range(30, 200, 2) var easy_paddle_width: float = 88.0
 @export_range(1, 9, 1) var easy_lives: int = 5
 
 @export_group("Normalny")
-@export_range(80, 400, 5) var normal_ball_speed: float = 210.0
+@export_range(80, 400, 5) var normal_ball_speed: float = 230.0
 @export_range(30, 200, 2) var normal_paddle_width: float = 72.0
 @export_range(1, 9, 1) var normal_lives: int = 4
 
 @export_group("Trudny")
-@export_range(80, 400, 5) var hard_ball_speed: float = 250.0
+@export_range(80, 400, 5) var hard_ball_speed: float = 270.0
 @export_range(30, 200, 2) var hard_paddle_width: float = 60.0
 @export_range(1, 9, 1) var hard_lives: int = 3
 
 @export_group("Power-ups")
 @export_range(0, 1, 0.01) var drop_chance: float = 0.16
 @export_range(1, 8, 1) var max_falling: int = 3
+## A level's promised multi-balls all come before this share of its blocks is gone.
+@export_range(0.1, 1, 0.05) var extra_balls_until: float = 0.6
 @export_range(0, 1, 0.05) var easy_bad_share: float = 0.15
 @export_range(0, 1, 0.05) var normal_bad_share: float = 0.3
 @export_range(0, 1, 0.05) var hard_bad_share: float = 0.4
@@ -98,16 +100,13 @@ extends Resource
 ## Largest number of steps in one level. 0 switches it off.
 @export_range(0, 3, 1) var shrink_steps: int = 3
 ## Both limits must hold: at most this many blocks, and at most this share of the level.
-@export_range(1, 20, 1) var shrink_when_left: int = 8
-@export_range(0.02, 0.3, 0.01) var shrink_when_share: float = 0.1
+@export_range(1, 30, 1) var shrink_when_left: int = 16
+@export_range(0.02, 0.5, 0.01) var shrink_when_share: float = 0.2
 ## Seconds without a hit before each step.
-@export_range(2, 30, 0.5) var shrink_after: float = 6.0
-## The first step needs blocks at least this many pixels apart, or a single block.
-@export_range(0, 300, 10) var shrink_spread: float = 100.0
+@export_range(1, 30, 0.5) var shrink_after: float = 4.0
 @export_range(0.5, 4, 0.1) var shrink_time: float = 1.6
-## Width and lower ceiling after the last step.
+## Width after the last step.
 @export_range(0.55, 1, 0.05) var shrink_min_width: float = 0.55
-@export_range(0, 100, 4) var shrink_ceiling: float = 72.0
 
 @export_group("Help with the last bricks")
 @export_range(0, 30, 1) var help_when_left: int = 6

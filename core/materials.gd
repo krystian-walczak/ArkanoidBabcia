@@ -12,6 +12,8 @@ extends RefCounted
 ## debris    kind of particles
 ## frames    animation pictures
 
+## These can be bigger in any shape. The others only grow evenly, or their symbol would look wrong.
+const STRETCHES: Array[String] = ["classic", "glass", "gummy"]
 const TABLE: Dictionary[String, Dictionary] = {
 	"classic": {"name": "Zwykły klocek", "text": "jedno trafienie i gotowe", "hits": 1, "color": "5a8cff", "tint": true, "debris": "chip"},
 	"wood": {"name": "Drewno", "text": "trzeba trafić dwa razy", "hits": 2, "color": "a8642c", "debris": "splinter"},

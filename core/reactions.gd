@@ -99,18 +99,22 @@ func activate(sim: GameSim, chain: Chain, cell: Vector2i, block: GameSim.Block, 
 	var radius := Materials.value(block.id, "radius", sim.tuning, 0.0)
 	match Materials.TABLE[block.id].effect:
 		"explode":
-			sim.effect("blast", here, here, chain, radius)
-			for c in _near(sim, cell, radius):
+			sim.effect("blast", here, here, chain, radius + 12.0 * (maxi(block.size.x, block.size.y) - 1))
+			for c in _near(sim, cell, radius, block.size):
 				_send(chain, "explosive", c, sim.bricks[c], here, at + step)
 		"rocket":
-			sim.effect("rocket", here, Vector2(here.x, sim.ceiling), chain, step)
+			sim.effect("rocket", here, Vector2(here.x, GameSim.TOP), chain, step)
+			var sent: Dictionary[Vector2i, bool] = {}
 			for y in range(cell.y - 1, -1, -1):
-				var c := Vector2i(cell.x, y)
-				if sim.bricks.has(c):
+				for x in block.size.x:
+					var c := sim.anchor(Vector2i(cell.x + x, y))
+					if c.x < 0 or sent.has(c):
+						continue
+					sent[c] = true
 					_send(chain, "firework", c, sim.bricks[c], here, at + step * (cell.y - y))
 		"lightning":
 			sim.effect("spark", here, here, chain, radius)
-			var targets := _near(sim, cell, radius)
+			var targets := _near(sim, cell, radius, block.size)
 			# Conductive ones first. The order inside each group stays: nearest first.
 			var chosen := targets.filter(func(c: Vector2i) -> bool: return Materials.has(sim.bricks[c].id, "conducts"))
 			chosen.append_array(targets.filter(func(c: Vector2i) -> bool: return not Materials.has(sim.bricks[c].id, "conducts")))
@@ -118,15 +122,15 @@ func activate(sim: GameSim, chain: Chain, cell: Vector2i, block: GameSim.Block, 
 				_send(chain, "electric", c, sim.bricks[c], here, at + step)
 		"splash":
 			sim.effect("splash", here, here, chain, radius)
-			for c in _near(sim, cell, radius):
+			for c in _near(sim, cell, radius, block.size):
 				_send(chain, "water", c, sim.bricks[c], here, at + step)
 		"ignite":
 			sim.effect("flame", here, here, chain, radius)
-			for c in _near(sim, cell, radius):
+			for c in _near(sim, cell, radius, block.size):
 				_send(chain, "fire", c, sim.bricks[c], here, at + step)
 		"ring":
 			sim.effect("ring", here, here, chain, radius)
-			for c in _near(sim, cell, radius):
+			for c in _near(sim, cell, radius, block.size):
 				_send(chain, "bell", c, sim.bricks[c], here, at + step)
 	if chain.pending == 0:
 		sim.chain_ended(chain)
@@ -177,7 +181,7 @@ func _run(sim: GameSim, task: Task) -> void:
 			_send(chain, "", task.cell, task.block, here, task.at + step, "burnt")
 		"burnt":
 			sim.remove(task.cell, chain)
-			for c in _near(sim, task.cell, sim.tuning.fire_radius):
+			for c in _near(sim, task.cell, sim.tuning.fire_radius, task.block.size):
 				_send(chain, "fire", c, sim.bricks[c], here, task.at + step)
 		"melt":
 			sim.effect("flame", task.from, here, chain, 0.0)
@@ -194,7 +198,7 @@ func _run(sim: GameSim, task: Task) -> void:
 			_count(sim, chain, task.cell, task.block)
 			sim.effect("steam", here, here, chain, sim.tuning.water_radius)
 			sim.remove(task.cell, chain)
-			for c in _near(sim, task.cell, sim.tuning.water_radius):
+			for c in _near(sim, task.cell, sim.tuning.water_radius, task.block.size):
 				_send(chain, "steam", c, sim.bricks[c], here, task.at + step)
 		"pop", "collapse", "react":
 			_count(sim, chain, task.cell, task.block)
@@ -215,9 +219,8 @@ func _electrify(sim: GameSim, task: Task) -> void:
 		var here := GameSim.block_rect(c, sim.bricks[c]).get_center()
 		sim.effect("spark", here, here, chain, 14.0)
 		_send(chain, "", c, block, here, task.at + pool[c] * step, "react")
-		for side in SIDES:
-			var next := c + side
-			if sim.bricks.has(next) and not pool.has(next) and not touched.has(next):
+		for next in _beside(sim, c):
+			if not pool.has(next) and not touched.has(next):
 				touched[next] = true
 				_send(chain, "shock", next, sim.bricks[next], here, task.at + (pool[c] + 1) * step)
 
@@ -234,9 +237,8 @@ func _conduct(sim: GameSim, task: Task) -> void:
 		chain.seen[sim.bricks[c]] = true
 		var here := GameSim.block_rect(c, sim.bricks[c]).get_center()
 		sim.effect("spark", here, here, chain, 14.0)
-		for side in SIDES:
-			var next := c + side
-			if sim.bricks.has(next) and not metal.has(next) and not touched.has(next):
+		for next in _beside(sim, c):
+			if not metal.has(next) and not touched.has(next):
 				touched[next] = true
 				_send(chain, "electric", next, sim.bricks[next], here, task.at + (metal[c] + 1) * step)
 
@@ -268,12 +270,37 @@ func _send(chain: Chain, trigger: String, cell: Vector2i, block: GameSim.Block, 
 	_tasks.insert(i, task)
 
 
-## Blocks whose centre is within the radius, nearest first, then from the top left.
-static func _near(sim: GameSim, cell: Vector2i, radius: float) -> Array[Vector2i]:
+## Blocks with a cell whose centre is within the radius of a cell of the source, nearest first, then
+## from the top left. A bigger source therefore reaches further.
+static func _near(sim: GameSim, cell: Vector2i, radius: float, size: Vector2i) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
-	for offset in _offsets_within(radius):
-		if sim.bricks.has(cell + offset):
-			found.append(cell + offset)
+	if sim.cover.is_empty() and size == Vector2i.ONE:
+		# Only small blocks: the usual case, and full grids ask for it very often.
+		for offset in _offsets_within(radius):
+			if sim.bricks.has(cell + offset):
+				found.append(cell + offset)
+		return found
+	for own in GameSim.cells_of(cell, size):
+		for offset in _offsets_within(radius):
+			var at := sim.anchor(own + offset)
+			if at.x >= 0 and at != cell and at not in found:
+				found.append(at)
+	return found
+
+
+## Blocks that share an edge with this one.
+static func _beside(sim: GameSim, cell: Vector2i) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	if sim.cover.is_empty():
+		for side in SIDES:
+			if sim.bricks.has(cell + side):
+				found.append(cell + side)
+		return found
+	for own in GameSim.cells_of(cell, sim.bricks[cell].size):
+		for side in SIDES:
+			var at := sim.anchor(own + side)
+			if at.x >= 0 and at != cell and at not in found:
+				found.append(at)
 	return found
 
 
@@ -311,9 +338,8 @@ static func _group(sim: GameSim, start: Vector2i) -> Dictionary[Vector2i, int]:
 	while i < queue.size():
 		var c := queue[i]
 		i += 1
-		for side in SIDES:
-			var next := c + side
-			if not found.has(next) and sim.bricks.has(next) and sim.bricks[next].id == id:
+		for next in _beside(sim, c):
+			if not found.has(next) and sim.bricks[next].id == id:
 				found[next] = found[c] + 1
 				queue.append(next)
 	return found

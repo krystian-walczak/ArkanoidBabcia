@@ -50,7 +50,9 @@ number, such as 31, to see generated ones.
 Chains of every level: `--headless --script res://tools/chain_report.gd`; its table is in `docs/LEVELS.md`. The rules for
 levels (at most 6 materials, reachable chain of 3 or more, 36% limit except 10, 20 and 30) are tests: `_chains_a` to `_c`.
 `tests/bot_marathon.gd -- 30 100` plays generated levels: start ten parts in parallel for 1000 levels.
-Bricks are twice as wide as tall, so a picture 14 rows high should be about 8-14 cells wide.
+Levels may use bigger blocks: `r = #ff3048 2x2`. All their cells are drawn in the grid. `extra balls: 4` promises multi-balls.
+In code a block is stored under its top left cell; `sim.anchor(cell)` finds it from any of its cells, `cells_of` lists them.
+Only `Materials.STRETCHES` may have uneven sizes. Bricks are twice as wide as tall, so a picture 14 rows high should be about 8-14 cells wide.
 Never shield bricks from below with a wide row of solid ones.
 
 Run slow checks in parallel: `run_tests.gd -- _test_name ...` runs only those tests, and
@@ -101,7 +103,8 @@ so they never touch the real Pictures folder or wallpaper.
 
 ## Shrinking arena
 
-- The walls of the moment are `sim.wall_left`, `wall_right` and `ceiling`. `LEFT`, `RIGHT` and `TOP` are only the full arena.
+- The walls of the moment are `sim.wall_left` and `wall_right`; `LEFT` and `RIGHT` are only the full arena. It shrinks
+  sideways only, and blocks gather in the middle columns without leaving their row.
 - A step gives the remaining blocks new cells at once; `Block.offset` glides to zero on the same clock as the walls.
   Use `GameSim.block_rect(cell, block)` for the place of a real block, `cell_rect` only for an empty cell.
 - F8 thins out the level and shrinks. `tests/arena_test.gd` runs in parts, `tests/arena_screens.gd -- out.png 6` draws it.
