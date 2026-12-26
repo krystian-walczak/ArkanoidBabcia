@@ -27,7 +27,7 @@ func _run() -> void:
 	main._on_chosen("album")
 	await _shot(args[1] + "_a_empty")
 	for level in 8:
-		main._on_chosen("next")
+		main._on_chosen("play")
 		if level == 0 and args[1] == "1920x1080":
 			await _effects(main)
 		main._on_gm_command("win")

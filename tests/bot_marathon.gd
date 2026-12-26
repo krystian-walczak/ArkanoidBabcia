@@ -1,7 +1,7 @@
 extends SceneTree
 ## The bot plays many generated levels without power-ups or help. Slow: run parts in parallel.
-## Run: godot --headless --path . --script res://tests/bot_marathon.gd -- <first index> <count> [shrink]
-## With "shrink" the arena may shrink. An index below 30 is a handmade level.
+## Run: godot --headless --path . --script res://tests/bot_marathon.gd -- <first index> <count> [shrink] [random]
+## With "random" other seeds are used, as in the endless mode. With "shrink" the arena may shrink. An index below 30 is a handmade level.
 ## Prints one line for each level: number, seconds, seconds with the ball alone.
 
 const LIMIT := 1800.0
@@ -16,7 +16,7 @@ func _initialize() -> void:
 		t.help_when_left = 0
 		if "shrink" not in args:
 			t.shrink_steps = 0
-		var level := Generator.make(index, t) if index >= 30 else Level.load_file("res://data/levels/%02d.txt" % (index + 1))
+		var level := Generator.make(index, t, absi(hash([randi(), index])) if "random" in args else -1) if index >= 30 else Level.load_file("res://data/levels/%02d.txt" % (index + 1))
 		var sim := GameSim.new()
 		sim.start(level, t, 0, 5, 0, index)
 		sim.god_mode = true

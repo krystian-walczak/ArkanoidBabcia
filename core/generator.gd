@@ -1,7 +1,6 @@
 class_name Generator
 extends RefCounted
-## Endless levels after the handmade ones. The level number is the seed, so a level is always the
-## same when it is played again. A level is a symmetric shape, a colour theme and a colour
+## Endless levels. The same number and seed always give the same level, so it can be tried again. A level is a symmetric shape, a colour theme and a colour
 ## pattern, materials within a budget, and one planned reactive group whose trigger can be reached
 ## from below. Results that fail check() or have a weak or too strong chain are thrown away.
 
@@ -31,9 +30,10 @@ const THEMES: Dictionary[String, Array] = {
 
 
 ## Null only if nothing passed the checks, which the tests prove does not happen.
-static func make(level_index: int, tuning: Tuning) -> Level:
+## The index sets the difficulty, the seed the look. Without a seed the index is used.
+static func make(level_index: int, tuning: Tuning, level_seed: int = -1) -> Level:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(level_index * 7919 + 17)
+	rng.seed = hash((level_index if level_seed < 0 else level_seed) * 7919 + 17)
 	for i in ATTEMPTS:
 		var level := _build(rng, level_index, tuning)
 		if check(level, tuning).is_empty() and _good_chain(level, tuning):

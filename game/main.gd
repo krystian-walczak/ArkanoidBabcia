@@ -1,7 +1,7 @@
 extends Node
 ## Connects input, simulation, drawing, screens and the Game Master panel.
 
-enum State { MENU, PLAYING, PAUSED, LOST, WINNING, REWARD, ALBUM, INTRO, BLOCKS }
+enum State { MENU, PLAYING, PAUSED, LOST, WINNING, REWARD, ALBUM, INTRO, BLOCKS, LEVELS }
 
 const GAME_SIZE := Vector2(640, 360)
 const MAX_FRAME := 0.05
@@ -16,7 +16,8 @@ const DIFFICULTIES: Array[String] = ["Łatwy", "Normalny", "Trudny"]
 var tuning := Tuning.new()
 var sim := GameSim.new()
 var save := SaveGame.new()
-## The level being played. The brick test level is not part of the progress.
+## The level being played. From Generator.FIRST on it is an endless level.
+## The brick test level is not part of the progress.
 var level_index := 0
 var testing := false
 ## Developer sandbox for chain reactions, see game/sandbox.gd.
@@ -63,6 +64,8 @@ var _photo_shift := 0.0
 var _album_page := 0
 var _album_photo := false
 var _blocks_page := 0
+## Small pictures of the handmade levels for the level selector.
+var _level_pictures: Dictionary[int, ImageTexture] = {}
 ## Where the settings screen returns to.
 var _settings_from := State.MENU
 var _saving := -1
@@ -213,7 +216,7 @@ func _take_photo() -> void:
 
 
 func _preload_next() -> void:
-	var next := library.photo_for(level_index + 1)
+	var next := library.photo_for(_next_index())
 	library.keep_only([_photo_id, library.photo_for(level_index), next], _screen_size())
 	library.request(next, _screen_size())
 
@@ -265,11 +268,20 @@ func _draw_border() -> void:
 	_border.draw_rect(r.grow(2), Color("66789f"), false, 4.0)
 
 
+func _is_endless() -> bool:
+	return level_index >= Generator.FIRST
+
+
+## The endless mode follows the last handmade level.
+func _next_index() -> int:
+	return Generator.FIRST + save.endless if level_index == Generator.FIRST - 1 else level_index + 1
+
+
 func _make_level() -> Level:
 	if testing:
 		return Level.load_file(TEST_LEVEL)
-	if level_index >= _levels.size():
-		var level := Generator.make(level_index, tuning)
+	if _is_endless():
+		var level := Generator.make(level_index, tuning, absi(hash([save.endless_seed, level_index])))
 		if level:
 			return level
 		push_warning("No generated level for %d, using a handmade one" % level_index)
@@ -281,7 +293,8 @@ func start_level(in_sandbox: bool = false) -> void:
 	sandbox.visible = in_sandbox
 	sandbox.sim = sim
 	var level := Level.new() if in_sandbox else _make_level()
-	sim.start(level, tuning, gm.difficulty, randi(), save.score, 0 if testing else level_index)
+	# The endless mode begins as gently as level 1.
+	sim.start(level, tuning, gm.difficulty, randi(), save.score, 0 if testing else (level_index - Generator.FIRST if _is_endless() else level_index))
 	sim.sandbox = in_sandbox
 	_message_time = 0.0
 	confetti.clear()
@@ -300,13 +313,14 @@ func _set_state(next: State) -> void:
 	_album_photo = false
 	match next:
 		State.MENU:
-			screens.open("menu", {"started": save.level > 0, "difficulty": DIFFICULTIES[save.difficulty]})
+			screens.open("menu", {"level": save.level + 1 if save.unlocked > 0 else 0, "endless": save.endless})
 		State.PAUSED:
 			screens.open("pause")
 		State.LOST:
 			screens.open("lost")
 		State.REWARD:
 			screens.open("reward", {"title": _praise(), "caption": library.caption(_photo_id),
+				"next": "Gra bez końca" if level_index == Generator.FIRST - 1 else ("Następna plansza" if _is_endless() else "Następny poziom"),
 				"can_save": library.original(_photo_id) != ""})
 		State.ALBUM:
 			_open_album()
@@ -314,6 +328,8 @@ func _set_state(next: State) -> void:
 			screens.open("blocks", {"intro": true, "ids": _new_materials()})
 		State.BLOCKS:
 			_open_blocks()
+		State.LEVELS:
+			_open_levels()
 		_:
 			screens.open("")
 	_win_time = 0.0
@@ -340,8 +356,17 @@ func _open_blocks() -> void:
 	screens.open("blocks", {"ids": ids.slice(_blocks_page * Screens.BLOCKS_PER_PAGE, (_blocks_page + 1) * Screens.BLOCKS_PER_PAGE), "pages": pages})
 
 
+func _open_levels() -> void:
+	var pictures: Array[ImageTexture] = []
+	for i in mini(save.unlocked + 1, Generator.FIRST):
+		if not _level_pictures.has(i):
+			_level_pictures[i] = ImageTexture.create_from_image(Level.load_file(LEVEL_DIR + _levels[i]).thumbnail())
+		pictures.append(_level_pictures[i])
+	screens.open("levels", {"pictures": pictures, "done": save.unlocked, "count": Generator.FIRST})
+
+
 func _praise() -> String:
-	if not testing and level_index == _levels.size() - 1:
+	if not testing and level_index == Generator.FIRST - 1:
 		return "Brawo! Wszystkie obrazki!"
 	return PRAISE[level_index % PRAISE.size()]
 
@@ -406,6 +431,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif state == State.ALBUM:
 			_on_chosen("album" if _album_photo else "menu")
 		elif state == State.BLOCKS:
+			_on_chosen("levels")
+		elif state == State.LEVELS:
 			_on_chosen("menu")
 		elif state == State.INTRO:
 			_on_chosen("begin")
@@ -434,7 +461,9 @@ func _apply_settings() -> void:
 
 
 func _open_settings() -> void:
-	screens.open("settings", {"volume": save.volume, "vsync": save.vsync, "fullscreen": save.fullscreen, "voice": save.voice})
+	screens.open("settings", {"volume": save.volume, "vsync": save.vsync, "fullscreen": save.fullscreen, "voice": save.voice,
+		# Another difficulty restarts the level, so it cannot be changed during a pause.
+		"difficulty": DIFFICULTIES[save.difficulty] if _settings_from == State.MENU else ""})
 
 
 func _process(delta: float) -> void:
@@ -589,7 +618,7 @@ func _update_hud() -> void:
 	var hint := ""
 	if state == State.PLAYING and sim.has_stuck_ball() and not sandboxing:
 		hint = "Kliknij, aby wypuścić piłkę"
-	screens.set_hud(playing, "Test" if testing else "Poziom %d" % (level_index + 1), sim.score, hint)
+	screens.set_hud(playing, "Test" if testing else ("Plansza %d" % (level_index - Generator.FIRST + 1) if _is_endless() else "Poziom %d" % (level_index + 1)), sim.score, hint)
 	if not playing:
 		screens.set_message("", true)
 	elif sim.effects.has("reversed"):
@@ -609,13 +638,23 @@ func _update_hud() -> void:
 
 func _on_chosen(action: String) -> void:
 	sfx.play("click")
+	if action.begins_with("level:"):
+		var wanted := int(action.trim_prefix("level:"))
+		if wanted <= save.unlocked and wanted < Generator.FIRST:
+			_play_level(wanted)
+		return
 	match action:
-		"play", "retry", "next":
-			if action != "retry":
-				testing = false
-				level_index = save.level
+		"play":
+			_play_level(save.level)
+		"endless":
+			_play_level(Generator.FIRST + save.endless)
+		"next":
+			_play_level(save.level if testing else _next_index())
+		"retry":
 			start_level()
 			_begin_playing()
+		"levels":
+			_set_state(State.LEVELS)
 		"begin":
 			for id in _new_materials():
 				save.known.append(id)
@@ -673,7 +712,7 @@ func _on_chosen(action: String) -> void:
 			save.save_game()
 			gm.set_difficulty(save.difficulty)
 			start_level()
-			_set_state(State.MENU)
+			_open_settings()
 		"menu":
 			testing = false
 			level_index = save.level
@@ -683,10 +722,17 @@ func _on_chosen(action: String) -> void:
 			get_tree().quit()
 
 
-## Photos of completed levels, each photo once.
+func _play_level(index: int) -> void:
+	testing = false
+	level_index = index
+	start_level()
+	_begin_playing()
+
+
+## Photos of completed levels from both modes, each photo once.
 func _album_ids() -> Array[int]:
 	var ids: Array[int] = []
-	for i in save.unlocked:
+	for i: int in range(save.unlocked) + range(Generator.FIRST, Generator.FIRST + save.endless):
 		var id := library.photo_for(i)
 		if id not in ids:
 			ids.append(id)
@@ -777,7 +823,7 @@ func _on_gm_command(id: String) -> void:
 			view.show_bounces = not view.show_bounces
 		"endless":
 			testing = false
-			level_index = maxi(level_index + 1, _levels.size())
+			level_index = maxi(level_index + 1, Generator.FIRST)
 			start_level()
 			_set_state(State.PLAYING)
 		"effect":

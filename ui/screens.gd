@@ -81,7 +81,7 @@ func move_texts_to(layer: CanvasLayer) -> void:
 		label.reparent(layer, false)
 
 
-## Kinds: "menu", "pause", "difficulty", "lost", "reward" or "" for none.
+## Kinds: see the match below, or "" for none.
 func open(kind: String, data: Dictionary = {}) -> void:
 	_kind = kind
 	_data = data
@@ -95,8 +95,13 @@ func open(kind: String, data: Dictionary = {}) -> void:
 	add_child(_content)
 	match kind:
 		"menu":
-			_card("Arkanoid Babci", 110, "", [["Graj dalej" if data.get("started", false) else "Graj", "play"],
-				["Poziom trudności: %s" % data.get("difficulty", ""), "difficulty"], ["Album ze zdjęciami", "album"], ["Klocki", "blocks"], ["Ustawienia", "settings"], ["Koniec", "quit"]])
+			var level: int = data.get("level", 0)
+			var endless: int = data.get("endless", 0)
+			_card("Arkanoid Babci", 110, "", [["Graj dalej: poziom %d" % level if level > 0 else "Graj", "play"], ["Wybór poziomu", "levels"],
+				["Gra bez końca: plansza %d" % (endless + 1) if endless > 0 else "Gra bez końca", "endless"],
+				["Album ze zdjęciami", "album"], ["Ustawienia", "settings"], ["Koniec", "quit"]])
+		"levels":
+			_levels()
 		"album":
 			_album()
 		"settings":
@@ -125,7 +130,7 @@ func _card(title: String, title_size: int, message: String, buttons: Array) -> V
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", _px(20 if _kind == "menu" else 28))
+	box.add_theme_constant_override("separation", _px(20 if _kind in ["menu", "settings"] else 28))
 	panel.add_child(box)
 	var heading := _label(title, title_size, Color("ffd23f"))
 	if _kind == "menu":
@@ -154,6 +159,10 @@ func _settings() -> void:
 	text.custom_minimum_size.x = _px(520)
 	row.add_child(text)
 	row.add_child(_bar_button("+", "louder", 140, 64))
+	if _data.get("difficulty", "") != "":
+		var difficulty := _button("Poziom trudności: %s" % _data.difficulty, "difficulty", false)
+		difficulty.size_flags_horizontal = SIZE_SHRINK_CENTER
+		box.add_child(difficulty)
 	for line: Array in [["Głos robota: %s" % ("tak" if _data.get("voice", true) else "nie"), "voice"], ["Pełny ekran: %s" % ("tak" if _data.get("fullscreen", true) else "nie"), "fullscreen"],
 			["Płynny obraz (V-Sync): %s" % ("tak" if _data.get("vsync", true) else "nie"), "vsync"], ["Gotowe", "settings_done"]]:
 		var b := _button(line[0], line[1], line[1] == "settings_done")
@@ -196,7 +205,80 @@ func _reward() -> void:
 	if _data.get("album", false):
 		row.add_child(_bar_button("Wróć do albumu", "album", 640, 58))
 	else:
-		row.add_child(_bar_button("Następny poziom", "next", 640, 58))
+		row.add_child(_bar_button(_data.get("next", "Następny poziom"), "next", 640, 58))
+
+
+## All handmade levels on one page. Closed ones show a padlock, completed ones a tick.
+func _levels() -> void:
+	var back := ColorRect.new()
+	back.color = Color("141a34")
+	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_content.add_child(back)
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", _px(16))
+	_content.add_child(box)
+	box.add_child(_label("Wybierz poziom", 72, Color("ffd23f")))
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.size_flags_horizontal = SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", _px(16))
+	grid.add_theme_constant_override("v_separation", _px(14))
+	box.add_child(grid)
+	for i: int in _data.get("count", 0):
+		grid.add_child(_level_tile(i))
+	box.add_child(_label("Ukończ poziom, aby otworzyć następny.", 42, TEXT))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", _px(30))
+	box.add_child(row)
+	row.add_child(_bar_button("Klocki", "blocks", 380, 50))
+	row.add_child(_bar_button("Menu główne", "menu", 560, 54))
+
+
+func _level_tile(index: int) -> Button:
+	var done: int = _data.get("done", 0)
+	var open_now := index <= done
+	var b := Button.new()
+	b.focus_mode = FOCUS_NONE
+	b.custom_minimum_size = Vector2(_px(292), _px(134))
+	b.disabled = not open_now
+	b.pressed.connect(func() -> void: chosen.emit("level:%d" % index))
+	if index == done:
+		# The next level to beat stands out.
+		for state: String in ["normal", "hover"]:
+			b.add_theme_stylebox_override(state, _box(Color("2f8a45") if state == "normal" else Color("3aa856"), Color("ffd23f"), 20))
+	var number := _label(str(index + 1), 60, TEXT if open_now else Color("8a94b4"))
+	number.position = Vector2(_px(8), 0)
+	number.size = Vector2(_px(92), _px(134))
+	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	b.add_child(number)
+	var picture: Texture2D = _data.pictures[index] if open_now else null
+	b.draw.connect(func() -> void:
+		var area := Rect2(_px(102), _px(14), _px(176), _px(106))
+		if not open_now:
+			_draw_padlock(b, area.get_center(), ui_scale)
+			return
+		# Whole multiples keep the pixels square.
+		var size := picture.get_size()
+		size *= maxf(1.0, floorf(minf(area.size.x / size.x, area.size.y / size.y)))
+		b.draw_texture_rect(picture, Rect2((area.get_center() - size * 0.5).round(), size), false)
+		if index < done:
+			var tick: PackedVector2Array = []
+			for p: Vector2 in [Vector2(16, 108), Vector2(26, 118), Vector2(46, 94)]:
+				tick.append(p * ui_scale)
+			b.draw_polyline(tick, INK, 14 * ui_scale)
+			b.draw_polyline(tick, Color("b8ffd0"), 7 * ui_scale))
+	b.texture_filter = TEXTURE_FILTER_NEAREST
+	return b
+
+
+func _draw_padlock(on: Control, center: Vector2, unit: float) -> void:
+	var color := Color("8a94b4")
+	on.draw_arc(center + Vector2(0, -12) * unit, 15 * unit, PI, TAU, 16, color, 7 * unit)
+	on.draw_rect(Rect2(center + Vector2(-24, -12) * unit, Vector2(48, 40) * unit), color)
+	on.draw_rect(Rect2(center + Vector2(-4, 0) * unit, Vector2(8, 16) * unit), INK)
 
 
 func _bar_button(text: String, action: String, width: int, font_size: int) -> Button:
@@ -301,7 +383,7 @@ func _blocks() -> void:
 	var pages: int = _data.get("pages", 1)
 	if pages > 1:
 		row.add_child(_bar_button("< Wstecz", "blocks_back", 380, 50))
-	row.add_child(_bar_button("Zaczynamy!" if intro else "Menu główne", "begin" if intro else "menu", 560, 54))
+	row.add_child(_bar_button("Zaczynamy!" if intro else "Wróć", "begin" if intro else "levels", 560, 54))
 	if pages > 1:
 		row.add_child(_bar_button("Dalej >", "blocks_forward", 380, 50))
 
@@ -367,6 +449,7 @@ func _make_theme(base_font: Font) -> Theme:
 	t.set_stylebox("panel", "PanelContainer", _box(Color(0.08, 0.1, 0.22, 0.93), Color("66789f"), 40))
 	t.set_stylebox("normal", "Button", _box(Color("2c5fc0"), Color("8fb8ff"), 20))
 	t.set_stylebox("hover", "Button", _box(Color("3f7ae6"), Color("ffffff"), 20))
+	t.set_stylebox("disabled", "Button", _box(Color("20263c"), Color("4a5370"), 20))
 	t.set_stylebox("pressed", "Button", _box(Color("1c3f88"), Color("8fb8ff"), 20))
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
 		t.set_color(state, "Button", Color.WHITE)

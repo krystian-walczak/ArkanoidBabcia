@@ -107,7 +107,7 @@ func _run() -> void:
 	await _frames(5)
 	_check(_main.level_index == 30 and _main.sim.total_bricks > 80, "endless levels start after level 30")
 	_main._on_gm_command("win")
-	_check(_main.save.level == 31, "endless progress is saved")
+	_check(_main.save.endless == 1 and _main.save.unlocked == 1, "endless progress is saved on its own")
 	_main._on_chosen("retry")
 	await _key(KEY_F8)
 	_check(_main.state == 1 and _main.sim.shrunk == 1 and _main.sim.left <= 16, "F8 shrinks the arena")
@@ -167,6 +167,7 @@ func _run() -> void:
 	_check(_main.state == 8, "the Klocki page opens")
 	_main._on_chosen("menu")
 	_main.show_intros = false
+	_levels_and_modes()
 	_main.gm_enabled = false
 	_main._on_chosen("next")
 	await _key(KEY_F1)
@@ -194,6 +195,46 @@ func _key(code: Key) -> void:
 		e.pressed = pressed
 		Input.parse_input_event(e)
 		await _frames(2)
+
+
+## The level selector with its locks, playing old levels again, and the endless mode.
+func _levels_and_modes() -> void:
+	_main.save.unlocked = 3
+	_main.save.level = 3
+	_main.save.endless = 0
+	_main._on_chosen("levels")
+	var tiles: Array = _main.screens.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.get_parent() is GridContainer and not b.is_queued_for_deletion())
+	_check(tiles.size() == 30 and tiles.filter(func(b: Button) -> bool: return not b.disabled).size() == 4, "3 levels beaten: 4 of 30 are open")
+	_main._on_chosen("level:4")
+	_check(_main.state == 9, "a locked level does not start")
+	(tiles[0] as Button).pressed.emit()
+	_check(_main.state == 1 and _main.level_index == 0 and _main.sim.level.title == "Kwiatki", "an old level can be played again")
+	_main._on_gm_command("win")
+	_check(_main.save.level == 3 and _main.save.unlocked == 3, "playing an old level again keeps the place")
+	_main._on_chosen("next")
+	_check(_main.level_index == 1, "the level after the chosen one follows")
+	_main._on_chosen("endless")
+	var first: PackedStringArray = _main.sim.level.rows
+	_check(_main.level_index == 30 and _main.sim.level_index == 0, "the endless mode starts gently")
+	_main._on_chosen("retry")
+	_check(_main.sim.level.rows == first, "a new try has the same endless level")
+	_main.save.endless_seed += 1
+	_main._on_chosen("endless")
+	_check(_main.sim.level.rows != first, "another player gets other endless levels")
+	_main._on_gm_command("win")
+	_check(_main.save.endless == 1 and _main.save.level == 3 and _main.save.unlocked == 3, "the endless mode opens no levels")
+	_main._on_chosen("next")
+	_check(_main.level_index == 31, "endless levels follow each other")
+	_main.save.unlocked = 29
+	_main._on_chosen("level:29")
+	_main._on_gm_command("win")
+	_check(_main.save.unlocked == 30 and _main.save.level == 0, "all levels are beaten")
+	_main._on_chosen("next")
+	_check(_main.level_index == 31, "the endless mode follows level 30")
+	_main._on_chosen("levels")
+	_main._on_chosen("level:30")
+	_check(_main.state == 9, "there is no level 31 in the selector")
+	_main._on_chosen("menu")
 
 
 func _click(button: MouseButton, cell: Vector2i) -> void:

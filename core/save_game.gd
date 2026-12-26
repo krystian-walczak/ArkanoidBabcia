@@ -7,10 +7,13 @@ const MAX_VOLUME := 5
 
 var path := "user://save.json"
 var difficulty := 0
-## Index of the level to play next.
+## Index of the handmade level to play next.
 var level := 0
-## How many levels have been completed, which is also the number of unlocked photos.
+## How many handmade levels have been completed. The one after them is open too.
 var unlocked := 0
+## How many endless levels have been completed, and the number that makes this player's levels random.
+var endless := 0
+var endless_seed := randi()
 var score := 0
 ## Settings. Older saves without them get these defaults.
 var volume := MAX_VOLUME
@@ -31,7 +34,7 @@ func save_game() -> bool:
 	if file == null:
 		return false
 	file.store_string(JSON.stringify({"version": 1, "difficulty": difficulty, "level": level,
-		"unlocked": unlocked, "score": score, "volume": volume, "vsync": vsync, "fullscreen": fullscreen, "voice": voice, "known": known}, "\t"))
+		"unlocked": unlocked, "endless": endless, "endless_seed": endless_seed, "score": score, "volume": volume, "vsync": vsync, "fullscreen": fullscreen, "voice": voice, "known": known}, "\t"))
 	file.close()
 	if file.get_error() != OK:
 		return false
@@ -41,9 +44,14 @@ func save_game() -> bool:
 	return DirAccess.rename_absolute(temp, path) == OK
 
 
+## Indexes from Generator.FIRST on are endless levels.
 func complete_level(index: int, total_score: int) -> bool:
-	unlocked = maxi(unlocked, index + 1)
-	level = index + 1
+	if index >= Generator.FIRST:
+		endless = maxi(endless, index - Generator.FIRST + 1)
+	else:
+		unlocked = maxi(unlocked, index + 1)
+		# Playing an old level again does not lose the place. After the last one it starts over.
+		level = unlocked if unlocked < Generator.FIRST else (index + 1) % Generator.FIRST
 	score = total_score
 	return save_game()
 
@@ -71,8 +79,15 @@ func _read(file: String) -> bool:
 	if data == null:
 		return false
 	difficulty = clampi(int(data.difficulty), 0, 2)
-	level = maxi(int(data.level), 0)
 	unlocked = maxi(int(data.unlocked), 0)
+	# Older saves counted endless levels as levels after the last handmade one.
+	var more: Variant = data.get("endless")
+	endless = maxi(int(more), 0) if more is float or more is int else maxi(unlocked - Generator.FIRST, 0)
+	var number: Variant = data.get("endless_seed")
+	if number is float or number is int:
+		endless_seed = int(number)
+	unlocked = mini(unlocked, Generator.FIRST)
+	level = unlocked if unlocked < Generator.FIRST else clampi(int(data.level), 0, Generator.FIRST) % Generator.FIRST
 	score = maxi(int(data.score), 0)
 	var loud: Variant = data.get("volume")
 	volume = clampi(int(loud), 0, MAX_VOLUME) if loud is float or loud is int else MAX_VOLUME

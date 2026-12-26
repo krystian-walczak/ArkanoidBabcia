@@ -27,7 +27,7 @@ no installation.
 ## Photos and captions
 
 - JPG, JPEG, PNG and WEBP. Photos are sorted by name, so `01.jpg` belongs to level 1.
-- With fewer photos than levels, they repeat with a different effect. Extra photos appear after level 30.
+- With fewer photos than levels, they repeat with a different effect. Extra photos appear in the endless mode.
 - Portrait photos are shown whole. Phone rotation is applied automatically.
 - A damaged file is replaced by a built-in picture, so check each photo once in the Album.
 - Captions are optional. Create `podpisy.txt` in the same folder with Notepad:

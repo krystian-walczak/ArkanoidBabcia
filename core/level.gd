@@ -84,6 +84,17 @@ func blocks() -> Array[Dictionary]:
 	return found
 
 
+## A tiny picture without the empty edges, two pixels for each cell because bricks are twice as wide.
+func thumbnail() -> Image:
+	var image := Image.create_empty(COLS * 2, ROWS, false, Image.FORMAT_RGBA8)
+	for y in rows.size():
+		for x in rows[y].length():
+			var key := rows[y][x]
+			if key != ".":
+				image.fill_rect(Rect2i(x * 2, y, 2, 1), Materials.color_for(material(key), colors.get(key, Color.WHITE)))
+	return image.get_region(image.get_used_rect()) if image.get_used_rect().has_area() else image
+
+
 func brick_count() -> int:
 	return blocks().size()
 

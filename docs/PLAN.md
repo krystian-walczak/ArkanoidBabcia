@@ -31,6 +31,9 @@ Decisions:
 - After the user's test: balls 20 px/s faster on every difficulty; level 1 has bigger blocks, 7 bombs, 4 promised multi-balls and no
   gummy (it now starts in level 4). Bot on level 1: 224 s before, about 70 s now.
   Bot on 1000 generated levels: 210 s on average with the ball alone (slowest 1055 s), 191 s with shrinking (slowest 418 s).
+- Menu, asked for by the user: level selector (a level opens when the one before is beaten), endless mode open from the start
+  with its own progress and a random seed for each player, difficulty moved to the settings and "Klocki" to the selector.
+  The endless mode starts at the speed of level 1. After level 30 the reward screen leads to it. Points are shared.
 - Robot voice: eSpeak NG 1.52.0 (GPLv3, which does not cover its output), only on the development PC. The WAV files are
   in the repo. Light ring modulation, echo and coarse steps. Other sounds are 6 dB quieter during speech.
   "Wielka reakcja!" is said once, at the tenth reaction. The voice follows the main volume.

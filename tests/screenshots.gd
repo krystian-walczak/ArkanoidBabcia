@@ -34,6 +34,17 @@ func _run() -> void:
 		main.gm.set_bot(false)
 		main._on_chosen("menu")
 		await _shot(tag + "_1menu")
+		main.save.unlocked = 11
+		main._on_chosen("levels")
+		await _shot(tag + "_1levels")
+		main.save.level = 11
+		main.save.endless = 11
+		main._on_chosen("menu")
+		await _shot(tag + "_1menu_later")
+		main.save.unlocked = 0
+		main.save.level = 0
+		main.save.endless = 0
+		main._on_chosen("menu")
 		main._on_chosen("settings")
 		await _shot(tag + "_2settings")
 		main._on_chosen("settings_done")

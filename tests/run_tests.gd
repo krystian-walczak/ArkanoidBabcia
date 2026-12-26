@@ -9,7 +9,7 @@ func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
 			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs,
 			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
-			_generated, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bigger_blocks, _extra_balls, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c]:
+			_generated, _random_seeds, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bigger_blocks, _extra_balls, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c]:
 		var only := OS.get_cmdline_user_args()
 		if not only.is_empty() and String(test.get_method()) not in only:
 			continue
@@ -130,6 +130,21 @@ func _generated() -> void:
 	_check(looks.size() > 1100, "only %d different levels" % looks.size())
 	print("  1200 levels, %d different, materials: %s" % [looks.size(), materials])
 	_check(materials.size() == 20, "only %d materials used" % materials.size())
+
+
+## The endless mode of many players: other seeds with every difficulty.
+func _random_seeds() -> void:
+	var t := Tuning.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in 600:
+		var index := Generator.FIRST + i % 120
+		var level := Generator.make(index, t, absi(hash([rng.randi(), index])))
+		_check(level != null and Generator.check(level, t).is_empty() and Generator._good_chain(level, t), "random level %d" % i)
+	for file in DirAccess.get_files_at("res://data/levels"):
+		var size := Level.load_file("res://data/levels/" + file).thumbnail().get_size()
+		_check(size.x >= 16 and size.y >= 7 and size.x <= 52 and size.y <= 14, "picture of %s" % file)
+	_check(DirAccess.get_files_at("res://data/levels").size() == Generator.FIRST, "the endless mode starts after the last file")
 
 
 func _settings() -> void:
@@ -726,8 +741,18 @@ func _saving() -> void:
 	b.path = path
 	_check(b.load_game() and b.level == 2 and b.unlocked == 2 and b.score == 900 and b.difficulty == 2, "save not restored")
 	b.complete_level(0, 950)
-	_check(b.unlocked == 2, "replaying an old level lost unlocked photos")
+	_check(b.unlocked == 2 and b.level == 2, "replaying an old level lost unlocked photos or the place")
 	b.complete_level(2, 1000)
+	b.complete_level(Generator.FIRST + 4, 1100)
+	var d := SaveGame.new()
+	d.path = path
+	_check(d.load_game() and d.unlocked == 3 and d.level == 3 and d.endless == 5 and d.endless_seed == b.endless_seed, "endless progress not restored")
+	# A save from before the endless mode: 30 levels and 4 generated ones.
+	FileAccess.open(path, FileAccess.WRITE).store_string('{"difficulty":0,"level":34,"unlocked":34,"score":90}')
+	_check(d.load_game() and d.unlocked == 30 and d.endless == 4 and d.level == 0, "old endless progress lost")
+	d.complete_level(29, 100)
+	_check(d.level == 0 and d.unlocked == 30, "after the last level")
+	d.save_game()
 	for broken: String in ["", "{", "[]", "{\"level\": \"x\"}"]:
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string(broken)

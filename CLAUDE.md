@@ -49,7 +49,7 @@ Level overview: `--script res://tools/contact_sheet.gd -- C:/full/path/docs/leve
 number, such as 31, to see generated ones.
 Chains of every level: `--headless --script res://tools/chain_report.gd`; its table is in `docs/LEVELS.md`. The rules for
 levels (at most 6 materials, reachable chain of 3 or more, 36% limit except 10, 20 and 30) are tests: `_chains_a` to `_c`.
-`tests/bot_marathon.gd -- 30 100` plays generated levels: start ten parts in parallel for 1000 levels.
+`tests/bot_marathon.gd -- 30 100 random` plays generated levels, with `random` like the endless mode: start ten parts in parallel for 1000 levels.
 Levels may use bigger blocks: `r = #ff3048 2x2`. All their cells are drawn in the grid. `extra balls: 4` promises multi-balls.
 In code a block is stored under its top left cell; `sim.anchor(cell)` finds it from any of its cells, `cells_of` lists them.
 Only `Materials.STRETCHES` may have uneven sizes. Bricks are twice as wide as tall, so a picture 14 rows high should be about 8-14 cells wide.
@@ -69,7 +69,9 @@ Godot can print errors and still exit with 0, so check output for `SCRIPT ERROR`
   input and a time step, returns events. Everything here is testable headless.
 - `game/`: nodes that feed input to the simulation and draw its state and events.
 - `ui/`: menus, HUD, reward screen, Album. `photos/`: loading, EXIF, reveal shaders, saving.
-- `core/generator.gd`: endless levels after level 30, seeded by the level number.
+- `core/generator.gd`: levels of the endless mode. In `main.level_index`, 0-29 are handmade levels and `Generator.FIRST` (30)
+  and up are endless ones. `save.unlocked` counts beaten handmade levels, `save.endless` the endless ones, and
+  `save.endless_seed` makes them different for every player. Tests start the first level with `play`, not `next`.
 - `core/powerups.gd`: power-up list, drop weights and labels. `core/save_game.gd`: autosave with backup.
 - `data/`: `levels/*.txt` (a palette colour can be followed by a material), `test_level.txt` and `tuning.cfg` (values saved from Game Master mode).
 - `core/tuning.gd`: every tuning value with its default and range.
