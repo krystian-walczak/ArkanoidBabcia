@@ -12,6 +12,7 @@ F = fire
 B = bell
 e = electric
 c = #5a8cff classic
+p = #5a8cff plated
 m = #58d060 gummy
 i = ice
 y = clay
@@ -29,7 +30,7 @@ bbb..ggg..www...nnn..sss..
 fff..xxx..FFF...BBB..eee..
 fff..xxx..FFF...BBB..eee..
 ..........................
-ccc..mmm..iii...yyy..rrr..
+ppp..mmm..iii...yyy..rrr..
 ccc..mmm..iii...yyy..rrr..
 ..........................
 hhh..aaa..GGG...PPP..RRR..

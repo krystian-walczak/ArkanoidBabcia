@@ -122,7 +122,7 @@ func _run() -> void:
 	_check(_main.save.endless == 1 and _main.save.unlocked == 1, "endless progress is saved on its own")
 	_main._on_chosen("retry")
 	await _key(KEY_F8)
-	_check(_main.state == 1 and _main.sim.shrunk == 1 and _main.sim.left <= 16, "F8 shrinks the arena")
+	_check(_main.state == 1 and _main.sim.shrunk == 1 and _main.sim.left <= _main.tuning.shrink_when_left, "F8 shrinks the arena")
 	await create_timer(1.8).timeout
 	_check(_main.sim.wall_left > 50.0 and not _main.sim.gliding(), "the walls arrive")
 	_main._on_chosen("retry")

@@ -1,19 +1,21 @@
 title: Tęcza
-r = #ff3040
+extra balls: 1
+r = #ff3040 plated
 o = #ff9020
 y = #ffe830 glass
 g = #30d858
 w = #f0f4ff balloon
 e = electric
 ~ = water
+A = #30d858 plated
 
 grid:
 .....rrrrrrrrrrrrrrrr.....
 ...rrroooooooooooooorrr...
 ..rrooyyyyyyyyyyyyyyoorr..
-.rrooyyggggggggggggyyoorr.
-.rooyygg..........ggyyoor.
-rooyygg............ggyyoor
-wwwwwwww..........wwwwwwww
+.rrooyygAAAAAAAAAAgyyoorr.
+.rooyygA..........Agyyoor.
+rooyygA.....yy.....Agyyoor
+wwwwwwww...yyyy...wwwwwwww
 w~~e~~~~w........w~~~~e~~w
 .w~~e~~w..........w~~e~~w.

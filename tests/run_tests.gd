@@ -7,7 +7,7 @@ var _checks := 0
 
 func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
-			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs, _jokes,
+			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs, _jokes, _no_endless_path,
 			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
 			_generated, _random_seeds, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bigger_blocks, _extra_balls, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c]:
 		var only := OS.get_cmdline_user_args()
@@ -59,7 +59,7 @@ func _level_files() -> void:
 		_check(level.errors.is_empty(), "%s: %s" % [file, ", ".join(level.errors)])
 		_check(level.unreachable().is_empty(), "%s has closed-in bricks" % file)
 		var n := level.destructible_count()
-		_check(n >= (60 if file == "01.txt" else 80) and n <= 160, "%s has %d bricks" % [file, n])
+		_check(n >= (60 if file == "01.txt" else 80) and n <= 180, "%s has %d bricks" % [file, n])
 
 
 ## A ball hitting a flat row anywhere, seams included, breaks one brick and turns back.
@@ -129,7 +129,7 @@ func _generated() -> void:
 	_check(titles.size() == Generator.THEMES.size(), "every colour theme is used")
 	_check(looks.size() > 1100, "only %d different levels" % looks.size())
 	print("  1200 levels, %d different, materials: %s" % [looks.size(), materials])
-	_check(materials.size() == 20, "only %d materials used" % materials.size())
+	_check(materials.size() == 21, "only %d materials used" % materials.size())
 
 
 ## The endless mode of many players: other seeds with every difficulty.
@@ -216,7 +216,7 @@ func _introductions() -> void:
 			known[id] = true
 			_check(id != "concrete" or index > 4, "concrete in level %d" % (index + 1))
 		_check(fresh <= 3, "level %d introduces %d materials" % [index + 1, fresh])
-	_check(known.size() == 20, "only %d materials by level 14" % known.size())
+	_check(known.size() == 21, "only %d materials by level 14" % known.size())
 
 
 ## Every power-up has a line, and each file is short, loud enough and not clipped.
@@ -594,6 +594,35 @@ func _jokes() -> void:
 		seen[PowerUps.pick(rng, false)] = true
 	for id: String in ["ebony", "serial", "windue", "print", "foerter"]:
 		_check(seen.has(id) and PowerUps.GOOD.has(id), "%s never falls" % id)
+
+
+## A paddle that rests in the corner must not keep the ball on one path for ever.
+func _no_endless_path() -> void:
+	for id: String in ["steel", "classic"]:
+		var worst := 0.0
+		for game in 60:
+			var t := Tuning.new()
+			t.drop_chance = 0.0
+			t.shrink_steps = 0
+			var level := _grid(["a".repeat(26), ".".repeat(26), "..ss..................ss.."])
+			level.types = {"a": "classic", "s": id}
+			var sim := GameSim.new()
+			sim.start(level, t, game % 3, game)
+			sim.god_mode = true
+			sim.paddle_x = 0.0
+			_throw(sim, Vector2(30 + game * 4, 250), Vector2(-0.9 + game * 0.03, -1))
+			var quiet := 0.0
+			for i in 60 * 240:
+				sim.step(1.0 / 60.0, -50.0)
+				quiet += 1.0 / 60.0
+				for e in sim.events:
+					if e.type in [GameSim.Ev.BRICK, GameSim.Ev.CRACK]:
+						quiet = 0.0
+				worst = maxf(worst, quiet)
+				sim.events.clear()
+				if sim.finished:
+					break
+		_check(worst < 100.0, "%s: %d s without a hit" % [id, worst])
 
 
 func _effect_rules() -> void:

@@ -29,7 +29,7 @@ const CRACK_B: Array[Vector2i] = [Vector2i(3, 1), Vector2i(4, 2), Vector2i(4, 3)
 	Vector2i(18, 4), Vector2i(19, 5), Vector2i(19, 6), Vector2i(20, 7), Vector2i(21, 7), Vector2i(17, 9), Vector2i(18, 8)]
 
 ## Tinted materials with a light that runs across the level picture.
-const SHINY: Array[String] = ["classic", "gummy", "balloon"]
+const SHINY: Array[String] = ["classic", "plated", "gummy", "balloon"]
 
 static var _made: Dictionary[String, ImageTexture] = {}
 
@@ -110,6 +110,16 @@ static func _pixel(id: String, x: int, y: int, color: Color, light: Color, dark:
 			if y >= H - 5 and (x + y) % 2 == 0 and bevel == color:
 				return color.lerp(dark, 0.5)
 			return Color.WHITE if y == 3 and x > 2 and x < W * 3 / 8 else bevel
+		"plated":
+			# A metal frame with rivets. Without it, it looks like a classic block.
+			if damage > 0:
+				return _pixel("classic", x, y, color, light, dark, 0, frame)
+			var edge := mini(mini(x - 1, W - 2 - x) - 1, mini(y - 1, H - 2 - y))
+			if (x in [3, W - 4]) and (y in [2, H - 3]):
+				return OUTLINE
+			if edge < 2:
+				return Color("eef4ff") if y == 1 or x == 1 else (Color("6c7890") if y == H - 2 or x == W - 2 else Color("b4c0d4"))
+			return OUTLINE if edge == 2 and (y == 3 or x == 4) else (light if y == 4 else color)
 		"wood":
 			# A long splinter is missing after the first hit.
 			if damage > 0 and y <= 3 and x > 12 - y * 2 and x < 19 - y:
@@ -132,6 +142,8 @@ static func _pixel(id: String, x: int, y: int, color: Color, light: Color, dark:
 				return Color("f0d8b8")
 			return color.lightened(0.18) if y in [1, 5, 9] else color
 		"concrete":
+			if damage > 2 and (y < 4 and x > 4 and x < 12 or y > 7 and x > 15):
+				return none
 			if damage > 1 and (x + y < 6 or x - y > 17 or (y > 8 and x > 9 and x < 13)):
 				return none
 			if y >= 8:
@@ -268,7 +280,7 @@ static func _symbol(img: Image, id: String, color: Color, damage: int, frame: in
 		"rainbow":
 			_stamp(img, STAR, Vector2i(7, 2), {"w": Color.WHITE})
 	if damage > 0 and id in ["bell", "gold"]:
-		for p in CRACK_SIDE:
+		for p in CRACK_SIDE + (CRACK_A if damage > 1 else [] as Array[Vector2i]):
 			if img.get_pixelv(p).a > 0.0:
 				img.set_pixelv(p, OUTLINE)
 	elif damage > 0 and id in ["concrete", "ice"]:

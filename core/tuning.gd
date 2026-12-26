@@ -19,7 +19,7 @@ extends Resource
 @export_range(1, 9, 1) var hard_lives: int = 3
 
 @export_group("Power-ups")
-@export_range(0, 1, 0.01) var drop_chance: float = 0.16
+@export_range(0, 1, 0.01) var drop_chance: float = 0.12
 @export_range(1, 8, 1) var max_falling: int = 3
 ## A level's promised multi-balls all come before this share of its blocks is gone.
 @export_range(0.1, 1, 0.05) var extra_balls_until: float = 0.6
@@ -58,9 +58,9 @@ extends Resource
 @export_range(1, 30, 1) var full_bad_share_at_level: int = 12
 
 @export_group("Endless levels")
-@export_range(40, 200, 5) var endless_min_bricks: int = 85
-@export_range(60, 300, 5) var endless_max_bricks: int = 150
-@export_range(0, 0.6, 0.05) var endless_tough_share: float = 0.3
+@export_range(40, 200, 5) var endless_min_bricks: int = 100
+@export_range(60, 300, 5) var endless_max_bricks: int = 175
+@export_range(0, 0.6, 0.05) var endless_tough_share: float = 0.4
 ## Length of a fuse, wood path or string of lights in one half of the picture.
 @export_range(3, 14, 1) var endless_path_length: int = 7
 @export_range(3, 24, 1) var endless_pool_size: int = 8
@@ -69,7 +69,7 @@ extends Resource
 @export_range(0, 10, 2) var endless_max_solid: int = 4
 ## Special bricks reach their full share this many levels after the handmade ones.
 @export_range(1, 60, 1) var endless_growth_levels: int = 20
-@export_range(2, 15, 0.5) var endless_max_minutes: float = 7.0
+@export_range(2, 15, 0.5) var endless_max_minutes: float = 9.0
 @export_range(60, 200, 5) var endless_open_space: float = 110.0
 
 @export_group("Materials")
@@ -81,7 +81,7 @@ extends Resource
 @export_range(1, 1.5, 0.05) var gummy_speed: float = 1.25
 @export_range(0.2, 5, 0.1) var block_speed_time: float = 1.5
 @export_range(0, 1, 0.05) var honey_time: float = 0.3
-@export_range(0, 1000, 10) var gold_points: int = 150
+@export_range(0, 1000, 10) var gold_points: int = 250
 @export_range(0, 1, 0.05) var gift_bad_share: float = 0.3
 
 @export_group("Chain reactions")
@@ -104,7 +104,7 @@ extends Resource
 ## Largest number of steps in one level. 0 switches it off.
 @export_range(0, 3, 1) var shrink_steps: int = 3
 ## Both limits must hold: at most this many blocks, and at most this share of the level.
-@export_range(1, 30, 1) var shrink_when_left: int = 16
+@export_range(1, 30, 1) var shrink_when_left: int = 20
 @export_range(0.02, 0.5, 0.01) var shrink_when_share: float = 0.2
 ## Seconds without a hit before each step.
 @export_range(1, 30, 0.5) var shrink_after: float = 4.0
@@ -113,8 +113,10 @@ extends Resource
 @export_range(0.55, 1, 0.05) var shrink_min_width: float = 0.55
 
 @export_group("Help with the last bricks")
-@export_range(0, 30, 1) var help_when_left: int = 6
+@export_range(0, 30, 1) var help_when_left: int = 10
 @export_range(3, 60, 1) var help_after: float = 12.0
+## Seconds without any hit before help comes with more blocks left. It also ends a ball path that repeats for ever.
+@export_range(5, 60, 1) var dry_help_after: float = 20.0
 
 @export_group("Ball")
 @export_range(2, 10, 0.5) var ball_radius: float = 5.0

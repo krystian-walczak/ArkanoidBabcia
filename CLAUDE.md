@@ -50,6 +50,8 @@ number, such as 31, to see generated ones.
 Chains of every level: `--headless --script res://tools/chain_report.gd`; its table is in `docs/LEVELS.md`. The rules for
 levels (at most 6 materials, reachable chain of 3 or more, 36% limit except 10, 20 and 30) are tests: `_chains_a` to `_c`.
 `tests/bot_marathon.gd -- 30 100 random` plays generated levels, with `random` like the endless mode: start ten parts in parallel for 1000 levels.
+`tests/players.gd -- noob 0 8 12` plays levels like a noob, medium or pro with all power-ups, lives and help; run parts in parallel and compare
+before and after any balance change. Averages wanted: noob about 70% won, medium 90%, pro 95%, and no wait above a minute.
 Levels may use bigger blocks: `r = #ff3048 2x2`. All their cells are drawn in the grid. `extra balls: 4` promises multi-balls.
 In code a block is stored under its top left cell; `sim.anchor(cell)` finds it from any of its cells, `cells_of` lists them.
 Only `Materials.STRETCHES` may have uneven sizes. Bricks are twice as wide as tall, so a picture 14 rows high should be about 8-14 cells wide.
@@ -98,6 +100,8 @@ so they never touch the real Pictures folder or wallpaper.
   sound `m_<id>` in `tools/make_sounds.gd` and a debris kind. `docs/blocks.png` comes from `tools/block_sheet.gd`.
 - `core/reactions.gd`: table "trigger > material: result" plus one queue with its own clock. Add rules to the table,
   not special cases. A block activates once per chain, so every chain ends.
+- `plated` is the tinted block with two hits: the plate falls off, then it looks and acts like a classic one. Use it for tougher pictures.
+- After `dry_help_after` seconds without a hit a laser falls and the ball turns a little, or a resting paddle could loop it for ever.
 - All damage goes through `GameSim.damage()` and `remove()`. Reactions never touch the ball, paddle or lives.
 - Level files: `x = #e8384f glass`, or just `x = wood` for materials with a fixed colour.
 - Every material must stay recognisable without colour. No full-screen flashes or strobing.

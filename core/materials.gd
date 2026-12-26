@@ -13,12 +13,13 @@ extends RefCounted
 ## frames    animation pictures
 
 ## These can be bigger in any shape. The others only grow evenly, or their symbol would look wrong.
-const STRETCHES: Array[String] = ["classic", "glass", "gummy"]
+const STRETCHES: Array[String] = ["classic", "plated", "glass", "gummy"]
 const TABLE: Dictionary[String, Dictionary] = {
 	"classic": {"name": "Zwykły klocek", "text": "jedno trafienie i gotowe", "hits": 1, "color": "5a8cff", "tint": true, "debris": "chip"},
+	"plated": {"name": "Okuty klocek", "text": "najpierw odpada blacha", "hits": 2, "color": "5a8cff", "tint": true, "debris": "spark"},
 	"wood": {"name": "Drewno", "text": "trzeba trafić dwa razy", "hits": 2, "color": "a8642c", "debris": "splinter"},
 	"clay": {"name": "Cegła", "text": "najpierw pęka na pół", "hits": 2, "color": "b8442c", "debris": "chip"},
-	"concrete": {"name": "Beton", "text": "twardy, trzy trafienia", "hits": 3, "color": "a0a098", "debris": "dust"},
+	"concrete": {"name": "Beton", "text": "najtwardszy, cztery trafienia", "hits": 4, "color": "a0a098", "debris": "dust"},
 	"steel": {"name": "Stal", "text": "nie da się jej rozbić", "hits": 1, "color": "4c5c7c", "solid": true, "conducts": true, "debris": "spark"},
 	"glass": {"name": "Szkło", "text": "piłka przelatuje!", "hits": 1, "color": "8cd8f0", "tint": true, "through": true, "debris": "shard"},
 	"balloon": {"name": "Balonik", "text": "pęka, a piłka leci dalej", "hits": 1, "color": "f05090", "tint": true, "through": true, "debris": "rag"},
@@ -37,7 +38,7 @@ const TABLE: Dictionary[String, Dictionary] = {
 		"radius": "fire_radius", "debris": "spark", "frames": 3},
 	"bell": {"name": "Dzwon", "text": "jego dźwięk osłabia klocki", "hits": 2, "color": "b87838", "effect": "ring",
 		"radius": "bell_radius", "conducts": true, "debris": "chip"},
-	"gold": {"name": "Złoto", "text": "dużo punktów!", "hits": 2, "color": "ffd020", "bonus": "gold_points", "conducts": true, "debris": "coin", "frames": 4},
+	"gold": {"name": "Złoto", "text": "dużo punktów!", "hits": 3, "color": "ffd020", "bonus": "gold_points", "conducts": true, "debris": "coin", "frames": 4},
 	"gift": {"name": "Prezent", "text": "zawsze coś z niego wypada", "hits": 1, "color": "d828a0", "drop": "any", "debris": "rag"},
 	"rainbow": {"name": "Tęcza", "text": "zawsze daje coś dobrego", "hits": 1, "color": "f4f4fa", "drop": "good", "debris": "confetti", "frames": 6}}
 
@@ -49,7 +50,7 @@ static func canonical(id: String) -> String:
 	return ALIASES.get(id, id)
 
 
-## The 20 real materials in display order.
+## All real materials in display order.
 static func all() -> Array[String]:
 	var ids: Array[String] = []
 	ids.assign(TABLE.keys())

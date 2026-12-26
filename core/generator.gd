@@ -131,10 +131,11 @@ static func _build(rng: RandomNumberGenerator, level_index: int, tuning: Tuning)
 			tough_zone = zone
 	var special: Dictionary[Vector2i, String] = {}
 	var start := _place_group(special, GROUPS[rng.randi() % GROUPS.size()], inside, rng, tuning)
-	# Glass or balloons in one zone, gummy in the largest zone that fits the budget.
+	# Glass or balloons in one zone, gummy or plated blocks in the largest zone that fits the budget.
 	var light_zone := (first + 1 + rng.randi() % 4) % 5
 	var light := "glass" if rng.randf() < 0.7 else "balloon"
-	var used := {"classic": true, "gummy": true, light: true}
+	var tough := "plated" if rng.randf() < 0.65 else "gummy"
+	var used := {"classic": true, tough: true, light: true}
 	for id: String in special.values():
 		used[id] = true
 	var extras: Array[Array] = [[BONUS[rng.randi() % BONUS.size()], rng.randi_range(1, 3)], ["steel", rng.randi_range(0, tuning.endless_max_solid / 2)],
@@ -150,7 +151,7 @@ static func _build(rng: RandomNumberGenerator, level_index: int, tuning: Tuning)
 	level.title = theme
 	for i in 5:
 		level.colors["abcde"[i]] = Color(THEMES[theme][i])
-		level.types["abcde"[i]] = "gummy" if i == tough_zone else (light if i == light_zone else "classic")
+		level.types["abcde"[i]] = tough if i == tough_zone else (light if i == light_zone else "classic")
 	for id: String in special.values():
 		var key := _key(id)
 		level.types[key] = id

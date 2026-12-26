@@ -29,6 +29,7 @@ func _initialize() -> void:
 ## One sound for each block material, named m_<material>.
 func _materials() -> void:
 	_save("m_classic", _notes([[660, 0.0, 0.09], [990, 0.02, 0.09]], 2.0, 1.4, 0.5))
+	_save("m_plated", _mix([[_notes([[740, 0.0, 0.12], [1109, 0.0, 0.08]], 2.76, 1.8, 0.35), 0.0], [_noise(0.03, 0.8, 0.35), 0.0]]))
 	_save("m_wood", _mix([[_notes([[196, 0.0, 0.10], [294, 0.0, 0.05]], 1.41, 1.6, 0.6), 0.0], [_noise(0.03, 0.25, 0.4), 0.0]]))
 	_save("m_clay", _mix([[_noise(0.05, 0.6, 0.55), 0.0], [_noise(0.06, 0.4, 0.4), 0.05], [_notes([[520, 0.0, 0.04]], 1.7, 2.0, 0.3), 0.0]]))
 	_save("m_concrete", _mix([[_boom(0.2, 0.55), 0.0], [_noise(0.06, 0.3, 0.35), 0.0]]))

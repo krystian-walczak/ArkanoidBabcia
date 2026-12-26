@@ -2,7 +2,7 @@ extends SceneTree
 ## Tests every material and every reaction. Run all, or only some parts:
 ## godot --headless --path . --script res://tests/material_test.gd [-- _balls _table ...]
 
-const KEYS := {"c": "classic", "w": "wood", "y": "clay", "n": "concrete", "s": "steel", "g": "glass", "b": "balloon",
+const KEYS := {"c": "classic", "p": "plated", "w": "wood", "y": "clay", "n": "concrete", "s": "steel", "g": "glass", "b": "balloon",
 	"i": "ice", "a": "sand", "m": "gummy", "h": "honey", "x": "explosive", "f": "firework", "e": "electric",
 	"r": "water", "F": "fire", "B": "bell", "G": "gold", "P": "gift", "R": "rainbow"}
 const SPOT := Vector2i(12, 8)
@@ -81,7 +81,7 @@ func _count_events(sim: GameSim, type: GameSim.Ev) -> int:
 
 
 func _data() -> void:
-	_check(Materials.all().size() == 20, "there are %d materials" % Materials.all().size())
+	_check(Materials.all().size() == 21, "there are %d materials" % Materials.all().size())
 	var tuning := Tuning.new()
 	for id in Materials.TABLE:
 		var row := Materials.TABLE[id]
@@ -276,7 +276,7 @@ func _table() -> void:
 	sim = _sim(["Frn"])
 	sim.hit_brick(Vector2i.ZERO)
 	_wait(sim, 2.0)
-	_check(sim.bricks[Vector2i(2, 0)].hits == 2, "steam on concrete")
+	_check(sim.bricks[Vector2i(2, 0)].hits == Materials.hits("concrete") - 1, "steam on concrete")
 	# The bell weakens but never destroys.
 	sim = _sim(["wBc"])
 	sim.hit_brick(Vector2i(1, 0))
@@ -289,7 +289,7 @@ func _table() -> void:
 	sim = _sim(["ccc", "ceG", "ccc"])
 	sim.hit_brick(Vector2i(1, 1))
 	_wait(sim, 1.0)
-	_check(sim.bricks.size() == 7 and sim.bricks[Vector2i(2, 1)].hits == 1, "lightning left %d" % sim.bricks.size())
+	_check(sim.bricks.size() == 7 and sim.bricks[Vector2i(2, 1)].hits == Materials.hits("gold") - 1, "lightning left %d" % sim.bricks.size())
 	# The example from the brief: fire, ice, water, lightning, bomb.
 	sim = _sim(["Fiixc", "", "", "..e"])
 	sim.hit_brick(Vector2i.ZERO)

@@ -513,6 +513,13 @@ func _help_out(dt: float) -> void:
 		if _quiet >= tuning.shrink_after and not reactions.busy():
 			_shrink()
 		return
+	if left > tuning.help_when_left and tuning.help_when_left > 0 and _quiet >= tuning.dry_help_after:
+		# A paddle resting at the wall can return the ball along the same path for ever.
+		_quiet = 0.0
+		drop("laser", Vector2(paddle_x, 200))
+		for b in balls:
+			if not b.stuck and b.pos.y < PADDLE_Y - 90.0:
+				_nudge(b)
 	if left > tuning.help_when_left or left == 0 or _quiet < tuning.help_after:
 		return
 	_quiet = 0.0

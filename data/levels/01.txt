@@ -14,9 +14,10 @@ x = explosive
 G = #28c848 2x2
 g = #28c848 2x1
 l = #28c848
+w = #e8f0ff 2x1
 
 grid:
-..........rrrrrr..........
+.wwww.....rrrrrr.....wwww.
 ..........rrrrrr..........
 ..pppp..rrYYXXYYrr..bbbb..
 .ppxxpp.rrYYXXYYrr.bbxxbb.

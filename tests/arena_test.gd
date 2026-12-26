@@ -71,13 +71,13 @@ func _rules() -> void:
 	_idle(sim)
 	_check(GameSim.Ev.SHRINK not in _run(sim, 3.9), "shrank too early")
 	_check(GameSim.Ev.SHRINK in _run(sim, 0.3), "did not shrink after 4 s")
-	# Too many blocks: more than 16.
+	# Too many blocks.
 	var many := {}
-	for i in 17:
+	for i in Tuning.new().shrink_when_left + 1:
 		many[Vector2i(i, 0)] = "classic"
 	sim = _sim(many)
 	_idle(sim, 600.0)
-	_check(GameSim.Ev.SHRINK not in _run(sim, 10.0), "shrank with 17 blocks")
+	_check(GameSim.Ev.SHRINK not in _run(sim, 10.0), "shrank with too many blocks")
 	# A held ball stops the clock.
 	sim = _sim({Vector2i(0, 0): "classic", Vector2i(25, 0): "classic"})
 	_check(GameSim.Ev.SHRINK not in _run(sim, 20.0), "shrank before the launch")

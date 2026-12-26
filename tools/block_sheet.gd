@@ -2,7 +2,7 @@ extends SceneTree
 ## Draws every material with its damage states, enlarged, in colour and in greyscale.
 ## Run: godot --path . --script res://tools/block_sheet.gd -- <output.png>
 
-const CARD := Vector2(480, 206)
+const CARD := Vector2(640, 206)
 
 
 class Sheet:
@@ -11,7 +11,7 @@ class Sheet:
 	var _keep: Array[ImageTexture] = []
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, CARD * Vector2(4, 5)), Color("44587c"))
+		draw_rect(Rect2(Vector2.ZERO, CARD * Vector2(4, 6)), Color("44587c"))
 		var font := ThemeDB.fallback_font
 		var ids := Materials.all()
 		for i in ids.size():
@@ -20,7 +20,7 @@ class Sheet:
 			var hits := Materials.hits(id)
 			var text := "nie do rozbicia" if Materials.is_solid(id) else "trafienia: %d" % hits
 			draw_string(font, at + Vector2(0, 24), "%d. %s" % [i + 1, Materials.TABLE[id].name], HORIZONTAL_ALIGNMENT_LEFT, -1, 24)
-			draw_string(font, at + Vector2(240, 24), text, HORIZONTAL_ALIGNMENT_RIGHT, 206, 18, Color("ffe070"))
+			draw_string(font, at + Vector2(240, 24), text, HORIZONTAL_ALIGNMENT_RIGHT, 366, 18, Color("ffe070"))
 			for damage in hits:
 				var img := BlockArt.image(id, Color(Materials.TABLE[id].color as String), damage)
 				_draw_image(img, at + Vector2(damage * 152, 38), 6)
@@ -41,7 +41,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var viewport := SubViewport.new()
-	viewport.size = Vector2i(CARD * Vector2(4, 5))
+	viewport.size = Vector2i(CARD * Vector2(4, 6))
 	viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport.add_child(Sheet.new())
