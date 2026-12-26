@@ -14,6 +14,12 @@ const INK := Color("0a0a18")
 var ui_scale := 1.0
 var game_rect := Rect2(0, 0, 1920, 1080)
 
+## The normal font, and the one for "Tłusty wydruk".
+var font: Font
+var fat_font: Font
+
+var _window := Vector2(1920, 1080)
+var _text_scale := 1.0
 var _kind := ""
 var _data: Dictionary = {}
 var _content: Control
@@ -40,10 +46,11 @@ func _ready() -> void:
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
-func layout(window: Vector2, p_game_rect: Rect2, base_font: Font) -> void:
+func layout(window: Vector2, p_game_rect: Rect2) -> void:
+	_window = window
 	ui_scale = minf(window.x / 1920.0, window.y / 1080.0)
 	game_rect = p_game_rect
-	theme = _make_theme(base_font)
+	theme = _make_theme(fat_font if _text_scale > 1.0 else font)
 	_hint.theme = theme
 	_message.theme = theme
 	var unit := game_rect.size.x / 640.0
@@ -56,8 +63,18 @@ func layout(window: Vector2, p_game_rect: Rect2, base_font: Font) -> void:
 	_hint.size = Vector2(640, 40) * unit
 	_message.position = game_rect.position + Vector2(0, 208) * unit
 	_message.size = Vector2(640, 34) * unit
-	_message.add_theme_font_size_override("font_size", _px(96 if _large else 64))
+	_message.add_theme_font_size_override("font_size", _fs(96 if _large else 64))
+	for label: Label in [_level_label, _score_label]:
+		# Little room next to the icons.
+		label.add_theme_font_size_override("font_size", _px(46 * minf(_text_scale, 1.15)))
 	open(_kind, _data)
+
+
+## Above 1 all texts are fat and larger.
+func set_text_scale(value: float) -> void:
+	if value != _text_scale:
+		_text_scale = value
+		layout(_window, game_rect)
 
 
 func set_hud(show_it: bool, level_text: String, points: int, hint: String) -> void:
@@ -70,7 +87,7 @@ func set_hud(show_it: bool, level_text: String, points: int, hint: String) -> vo
 func set_message(text: String, good: bool, large: bool = false) -> void:
 	if large != _large:
 		_large = large
-		_message.add_theme_font_size_override("font_size", _px(96 if large else 64))
+		_message.add_theme_font_size_override("font_size", _fs(96 if large else 64))
 	_message.text = text
 	_message.modulate = Color("b8ffd0") if good else Color("ffc070")
 
@@ -133,9 +150,6 @@ func _card(title: String, title_size: int, message: String, buttons: Array) -> V
 	box.add_theme_constant_override("separation", _px(20 if _kind in ["menu", "settings"] else 28))
 	panel.add_child(box)
 	var heading := _label(title, title_size, Color("ffd23f"))
-	if _kind == "menu":
-		# The pixel font is decorative only: its G looks like a B.
-		heading.add_theme_font_override("font", load("res://assets/fonts/PixelifySans.ttf"))
 	box.add_child(heading)
 	if message != "":
 		box.add_child(_label(message, 52, TEXT))
@@ -284,7 +298,7 @@ func _draw_padlock(on: Control, center: Vector2, unit: float) -> void:
 func _bar_button(text: String, action: String, width: int, font_size: int) -> Button:
 	var b := _button(text, action, false)
 	b.custom_minimum_size = Vector2(_px(width), _px(110))
-	b.add_theme_font_size_override("font_size", _px(font_size))
+	b.add_theme_font_size_override("font_size", _fs(font_size))
 	return b
 
 
@@ -298,7 +312,7 @@ func set_status(text: String, good: bool) -> void:
 ## Long captions take two lines in slightly smaller letters.
 func _write_status(text: String) -> void:
 	_status.text = text
-	_status.add_theme_font_size_override("font_size", _px(46 if text.length() <= 42 else 38))
+	_status.add_theme_font_size_override("font_size", _fs(46 if text.length() <= 42 else 38))
 
 
 ## Height of the bar on the photo screens.
@@ -420,11 +434,16 @@ func _px(value: float) -> int:
 	return maxi(1, roundi(value * ui_scale))
 
 
+## Font size: like _px(), but also larger during "Tłusty wydruk".
+func _fs(value: float) -> int:
+	return _px(value * _text_scale)
+
+
 func _label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", _px(font_size))
+	label.add_theme_font_size_override("font_size", _fs(font_size))
 	label.add_theme_color_override("font_color", color)
 	return label
 
@@ -434,7 +453,7 @@ func _button(text: String, action: String, main: bool) -> Button:
 	b.text = text
 	b.focus_mode = FOCUS_NONE
 	b.custom_minimum_size = Vector2(_px(820 if main else 760), _px(130 if main else 100))
-	b.add_theme_font_size_override("font_size", _px(68 if main else 52))
+	b.add_theme_font_size_override("font_size", _fs(68 if main else 52))
 	b.pressed.connect(func() -> void: chosen.emit(action))
 	return b
 
@@ -442,7 +461,7 @@ func _button(text: String, action: String, main: bool) -> Button:
 func _make_theme(base_font: Font) -> Theme:
 	var t := Theme.new()
 	t.default_font = base_font
-	t.default_font_size = _px(46)
+	t.default_font_size = _fs(46)
 	t.set_color("font_color", "Label", TEXT)
 	t.set_color("font_outline_color", "Label", INK)
 	t.set_constant("outline_size", "Label", _px(10))

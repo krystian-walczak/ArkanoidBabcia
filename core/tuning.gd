@@ -35,6 +35,10 @@ extends Resource
 @export_range(0.4, 1, 0.05) var slow_factor: float = 0.75
 @export_range(1, 2, 0.05) var fast_factor: float = 1.25
 @export_range(1, 3, 0.1) var big_ball_factor: float = 1.7
+## The joke balls, compared with the big ball.
+@export_range(1, 2.5, 0.1) var joke_ball_factor: float = 2.0
+## How much larger all texts are during "Tłusty wydruk".
+@export_range(1, 1.6, 0.05) var fat_print_factor: float = 1.3
 @export_range(0.3, 1, 0.05) var small_ball_factor: float = 0.7
 @export_range(0.02, 0.6, 0.01) var slippery_inertia: float = 0.14
 @export_range(0.1, 1.5, 0.05) var laser_interval: float = 0.35

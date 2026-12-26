@@ -34,6 +34,8 @@ Decisions:
 - Menu, asked for by the user: level selector (a level opens when the one before is beaten), endless mode open from the start
   with its own progress and a random seed for each player, difficulty moved to the settings and "Klocki" to the selector.
   The endless mode starts at the speed of level 1. After level 30 the reward screen leads to it. Points are shared.
+- Family jokes, asked for by the user, as good power-ups with weight 2 from level 1: ebony weather (only visual), three huge picture
+  balls (radius 17, 15 s) and fat print. The face is invented, the window and folder are our own drawings inspired by the old icons.
 - Robot voice: eSpeak NG 1.52.0 (GPLv3, which does not cover its output), only on the development PC. The WAV files are
   in the repo. Light ring modulation, echo and coarse steps. Other sounds are 6 dB quieter during speech.
   "Wielka reakcja!" is said once, at the tenth reaction. The voice follows the main volume.
@@ -60,7 +62,7 @@ Decisions:
 | Wallpaper framing | Compose the full photo over its blurred copy at screen size | Faces are never cropped |
 | Sounds | GDScript generator writes WAV files kept in the repo | Python is not installed, none needed |
 | HEIC | PowerShell script using the Windows image codecs | HEIF and HEVC extensions are already installed here |
-| Text font | Godot's built-in font (Open Sans); Pixelify Sans only for the title | In Pixelify Sans "Graj" reads as "Braj" |
+| Text font | Own pixel font made by `tools/make_font.gd`, for all texts of the game | In Pixelify Sans "Graj" read as "Braj"; ours has clear letters and all Polish ones |
 | Tuning | Defaults and ranges in `core/tuning.gd`, saved overrides in `tuning.cfg` | Sliders build themselves, the file is readable |
 | Tests | Small own headless runner | No third-party addon |
 

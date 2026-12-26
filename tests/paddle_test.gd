@@ -265,7 +265,7 @@ func _fuzz() -> void:
 			var trail := 0.0
 			for i in 2500:
 				if rng.randf() < 0.01:
-					sim.apply(PowerUps.all()[rng.randi() % 16])
+					sim.apply(PowerUps.all()[rng.randi() % PowerUps.all().size()])
 				if sim.has_stuck_ball() and rng.randf() < 0.1:
 					sim.primary()
 				var dt := 1.0 / RATES[rng.randi() % 5]

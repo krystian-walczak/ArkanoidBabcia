@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://d0sk0qfkmiemv"
-path="res://.godot/imported/PixelifySans.ttf-4613dc276f227b5d31d032a4586e3281.fontdata"
+uid="uid://ybvnrgcfw0uh"
+path="res://.godot/imported/babcia_bold.ttf-a213fdf12937a97ac141e774dbdeb8da.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/PixelifySans.ttf"
-dest_files=["res://.godot/imported/PixelifySans.ttf-4613dc276f227b5d31d032a4586e3281.fontdata"]
+source_file="res://assets/fonts/babcia_bold.ttf"
+dest_files=["res://.godot/imported/babcia_bold.ttf-a213fdf12937a97ac141e774dbdeb8da.fontdata"]
 
 [params]
 

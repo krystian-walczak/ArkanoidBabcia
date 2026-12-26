@@ -20,7 +20,50 @@ const ICONS: Dictionary[String, Array] = {
 	"points": ["....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", ".###.###.", ".#.....#.", "........."],
 	"fewer": [".........", ".........", ".........", "#########", "#########", "#########", ".........", ".........", "........."],
 	"slippery": [".........", ".##...##.", "#..#.#..#", "....#....", ".........", ".##...##.", "#..#.#..#", "....#....", "........."],
-	"reversed": ["..#......", ".##......", "#########", ".##......", "..#...#..", "......##.", "#########", "......##.", "......#.."]}
+	"reversed": ["..#......", ".##......", "#########", ".##......", "..#...#..", "......##.", "#########", "......##.", "......#.."],
+	"ebony": ["..####...", ".######..", "########.", "#########", ".........", "######.#.", "......#..", ".######..", "........."],
+	"serial": [".#######.", "#########", "##.....##", "#.##.##.#", "#.......#", "#.#####.#", "##.....##", "#########", ".#######."],
+	"windue": [".........", ".###.....", "####.####", "####.####", "####.####", ".........", "####.####", "####.####", ".....###."],
+	"print": ["#########", "#########", "##.###.##", "...###...", "...###...", "...###...", "...###...", "..#####..", "..#####.."],
+	"foerter": [".........", "####.....", "#########", "#.......#", "#########", "#########", "#########", "#########", "........."]}
+## Left half of the star of a Turkish series, mirrored when drawn. An invented face, nobody real.
+const FACE: Array[String] = [
+	".......kkkkkkkkkk",
+	".....kkhhhhhhhhhh",
+	"...kkhhhhHHHhhhhh",
+	"..khhhhHHHhhhhhhh",
+	"..khhhHHhhhhhhhhh",
+	".khhhHHhhhhhhhhhh",
+	".khhhHhhhhhhhhhHH",
+	".khhhhhhhhhhhhhhh",
+	".khhhhhsssSSShhhh",
+	".khhhhsssSSSSSSSS",
+	".khhhsssSSSSSSSSS",
+	".khhsskkkkkkkSSSS",
+	".khhskkkkkkkkksSS",
+	"kdkhsssssssssssSS",
+	"kskhssskkkkkkssSS",
+	"ksshsskwweewkssSS",
+	"kdshssswweewsssSS",
+	"kdshsssssssssssSS",
+	".kdhbsssssssssdSS",
+	"..khbbssssssssdSS",
+	"..khbbBssssssddss",
+	"..kbbbBBssssskddd",
+	"..kbbbBBBbbbbbbbb",
+	"..kbbbBBbbbbbbbbb",
+	"...kbbbBbbkkkkkkk",
+	"...kbbbBBbktttttt",
+	"...kbbbbBBbkttttt",
+	"....kbbbbBBbkmmmm",
+	".....kbbbbBBbbkkk",
+	"......kbbbbbBBBBB",
+	".......kbbbbbbbbb",
+	"........kkbbbbbbb",
+	"..........kkkkbbb",
+	".............kkkk"]
+const FACE_COLORS: Dictionary[String, String] = {"k": "150c0a", "h": "2a1a14", "H": "6a4430", "s": "d99a66", "S": "f0b884", "d": "b87848",
+	"b": "3a241a", "B": "6e4632", "w": "ffffff", "e": "4a2810", "m": "b04848", "t": "ffffff"}
 
 
 ## Good capsules are round with a light rim, bad ones are angular with a spiked dark rim.
@@ -123,6 +166,113 @@ static func ball(radius: float, piercing: bool = false) -> ImageTexture:
 			elif p.length() <= radius + 1.6:
 				img.set_pixel(x, y, OUTLINE)
 	return ImageTexture.create_from_image(img)
+
+
+## The family jokes: a huge picture instead of the ball, 34x34 pixels, about as round as the ball is.
+static func joke_ball(id: String, piercing: bool) -> ImageTexture:
+	var img := Image.create_empty(34, 34, false, Image.FORMAT_RGBA8)
+	match id:
+		"serial":
+			for y in 34:
+				for x in 17:
+					var key := FACE[y][x]
+					if key != ".":
+						img.set_pixel(x, y, Color(FACE_COLORS[key]))
+						img.set_pixel(33 - x, y, Color(FACE_COLORS[key]))
+			# He looks to the side, one eyebrow up, with a shiny tooth.
+			for x in range(21, 28):
+				img.set_pixel(x, 10, Color(FACE_COLORS.k))
+				img.set_pixel(x, 12, Color(FACE_COLORS.s))
+			img.set_pixel(23, 15, Color(FACE_COLORS.w))
+			img.set_pixel(23, 16, Color(FACE_COLORS.w))
+			img.set_pixel(25, 15, Color(FACE_COLORS.e))
+			img.set_pixel(25, 16, Color(FACE_COLORS.e))
+			img.set_pixel(19, 25, Color("a8f0ff"))
+		"windue":
+			# Four waving panes in a black frame, falling apart into squares on the left.
+			var panes: Array[Color] = [Color("e84828"), Color("48b038"), Color("2870e0"), Color("ffc820")]
+			for x in 34:
+				var wave := roundi(sin((x + 4) / 34.0 * TAU) * 2.5)
+				for y in range(5, 29):
+					var at := Vector2i(x, y + wave)
+					if x < 10:
+						# Loose squares get smaller towards the end.
+						var part := (y - 5) % 6
+						var column := x / 3
+						if x % 3 < column + 1 and part >= 2 - column / 2 and part <= 2 + column and x > 0:
+							img.set_pixelv(at, (panes[0] if y < 17 else panes[2]) if part % 5 != 0 else OUTLINE)
+						continue
+					var c := OUTLINE
+					var inside := x > 11 and x < 32 and x != 21 and x != 22 and y > 6 and y < 27 and y != 16 and y != 17
+					if inside:
+						c = panes[int(x > 21) + 2 * int(y > 16)]
+						if x in [12, 23] or y in [7, 18]:
+							c = c.lightened(0.45)
+						elif x in [20, 31] or y in [15, 26]:
+							c = c.darkened(0.25)
+					img.set_pixelv(at, c)
+		"foerter":
+			# A yellow folder with a sheet of paper inside.
+			_bevel(img, Rect2i(2, 4, 14, 8), Color("f0c040"))
+			_bevel(img, Rect2i(2, 7, 30, 22), Color("e0a830"))
+			_bevel(img, Rect2i(5, 9, 24, 14), Color("fbfbff"))
+			for x in range(8, 26):
+				img.set_pixel(x, 11, Color("88a0d0"))
+			_bevel(img, Rect2i(1, 13, 32, 17), Color("ffd860"))
+			for y in range(15, 29):
+				for x in range(3, 31):
+					var depth := (y - 15) / 14.0 + (0.12 if (x + y) % 2 == 0 else 0.0)
+					img.set_pixel(x, y, Color("ffe890").lerp(Color("f0b838"), clampf(roundf(depth * 4.0) / 4.0, 0.0, 1.0)))
+	return ImageTexture.create_from_image(_with_glow(img) if piercing else img)
+
+
+static func _bevel(img: Image, rect: Rect2i, color: Color) -> void:
+	img.fill_rect(rect, OUTLINE)
+	img.fill_rect(rect.grow(-1), color.darkened(0.25))
+	img.fill_rect(Rect2i(rect.position + Vector2i.ONE, rect.size - Vector2i(3, 3)), color.lightened(0.5))
+	img.fill_rect(rect.grow(-2), color)
+
+
+## An orange edge shows that this ball goes through blocks, like on the normal one.
+static func _with_glow(img: Image) -> Image:
+	var out := Image.create_empty(img.get_width() + 4, img.get_height() + 4, false, Image.FORMAT_RGBA8)
+	for y in img.get_height():
+		for x in img.get_width():
+			if img.get_pixel(x, y).a > 0.0:
+				out.fill_rect(Rect2i(x, y, 5, 5), Color("ff6a20"))
+	out.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(2, 2))
+	return out
+
+
+## Seamless clouds of ebony air: nearly black wood tones with a lighter, dithered edge.
+static func ebony_clouds(number: int) -> ImageTexture:
+	var noise := FastNoiseLite.new()
+	noise.seed = 40 + number
+	noise.frequency = 0.013
+	noise.fractal_octaves = 3
+	var size := Vector2i(320, 120)
+	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	for y in size.y:
+		for x in size.x:
+			# A cylinder in the noise makes the left and right edge meet.
+			var turn := TAU * x / size.x
+			var value := noise.get_noise_3d(cos(turn) * 51.0, sin(turn) * 51.0, y * 2.6) * 2.0
+			value -= pow(absf(y / float(size.y) - 0.5) * 2.0, 3.0) * 1.2
+			value += 0.06 if (x + y) % 2 == 0 else -0.06
+			if value > 0.42:
+				img.set_pixel(x, y, Color(0.05, 0.03, 0.035, 0.92))
+			elif value > 0.24:
+				img.set_pixel(x, y, Color(0.16, 0.09, 0.075, 0.85))
+			elif value > 0.12:
+				img.set_pixel(x, y, Color(0.36, 0.22, 0.16, 0.7))
+	return ImageTexture.create_from_image(img)
+
+
+## A splinter of ebony in four positions, with light on its upper edge.
+static func ebony_splinters() -> Array[ImageTexture]:
+	var colors := {"l": Color("b07850"), "d": Color("1c100e")}
+	return [_picture(["lllllll", "ddddddd"], colors), _picture(["....lll", "..lldd.", "llddd..", "dd....."], colors),
+		_picture(["..ll", "..ld", ".ldd", ".ld.", "ldd.", "dd.."], colors), _picture(["lll....", "ddlll..", "..dddll", ".....dd"], colors)]
 
 
 static func flame() -> ImageTexture:

@@ -76,6 +76,18 @@ func _run() -> void:
 		_main._on_gm_command("power:" + id)
 		await _frames(2)
 	_check(_main.sim.lives == 6 and _main.sim.effects.has("slippery") == false, "every power-up can be triggered")
+	_main._on_chosen("retry")
+	await _frames(2)
+	_check(_main.screens._text_scale == 1.0, "a new try has normal texts")
+	_main.sim.apply("print")
+	await _frames(2)
+	_check(_main.screens._text_scale > 1.2, "fat print makes the texts larger")
+	_main.sim.apply("ebony")
+	await create_timer(0.3).timeout
+	_check(_main.weather.strength > 0.0 and _main._weather_picture.visible, "the ebony air arrives")
+	_main.sim.effects.clear()
+	await create_timer(0.8).timeout
+	_check(_main.screens._text_scale == 1.0 and not _main._weather_picture.visible, "both end again")
 	_main._on_gm_command("test")
 	await _frames(3)
 	_check(_main.testing and _main.sim.level.title == "Klocki", "brick test level opens")

@@ -7,7 +7,7 @@ var _checks := 0
 
 func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
-			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs,
+			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs, _jokes,
 			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
 			_generated, _random_seeds, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bigger_blocks, _extra_balls, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c]:
 		var only := OS.get_cmdline_user_args()
@@ -531,9 +531,69 @@ func _plurals() -> void:
 
 
 func _font_glyphs() -> void:
-	var font := ThemeDB.fallback_font
-	for c in "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„”–!?%":
-		_check(font.has_char(c.unicode_at(0)), "font lacks %s" % c)
+	# Both fonts need every character that a script or a level can show to the player.
+	var used := "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„”–…"
+	for i in range(32, 127):
+		used += char(i)
+	for folder: String in ["res://ui/", "res://core/", "res://game/", "res://data/levels/"]:
+		for file in DirAccess.get_files_at(folder):
+			if file.get_extension() in ["gd", "txt"]:
+				for c in FileAccess.get_file_as_string(folder + file):
+					if c.unicode_at(0) > 126 and c not in used:
+						used += c
+	for path: String in ["res://assets/fonts/babcia.ttf", "res://assets/fonts/babcia_bold.ttf"]:
+		var font := load(path) as FontFile
+		for c in used:
+			_check(font.has_char(c.unicode_at(0)), "%s lacks %s" % [path, c])
+			_check(font.get_string_size(c, HORIZONTAL_ALIGNMENT_LEFT, -1, 110).x > 0.0, "%s: %s has no width" % [path, c])
+
+
+## The family power-ups: size and rules of the huge balls, and long games with them.
+func _jokes() -> void:
+	var sim := _sim(["a".repeat(26)])
+	sim.apply("big")
+	var big := sim.ball_radius()
+	for id in PowerUps.JOKE_BALLS:
+		sim.apply(id)
+		_check(is_equal_approx(sim.ball_radius(), big * 2.0) and sim.joke_ball() == id and sim.effects.size() == 1, "%s is twice as large as the big ball" % id)
+	sim.apply("small")
+	_check(sim.joke_ball() == "" and sim.ball_radius() < 5.0, "a small ball ends the joke")
+	sim.apply("print")
+	sim.apply("ebony")
+	_check(sim.effects.size() == 3 and is_equal_approx(sim.effects.print, 15.0), "fat print and weather last 15 s next to other effects")
+	var width := sim.paddle_width()
+	var speed := sim.ball_speed()
+	sim.effects.clear()
+	_check(sim.paddle_width() == width and sim.ball_speed() == speed, "fat print and weather change nothing in the game")
+	# The bot with a huge ball all the time: always inside, always finishes.
+	for index in 30:
+		var t := Tuning.new()
+		t.drop_chance = 0.0
+		sim = GameSim.new()
+		sim.start(Level.load_file("res://data/levels/%02d.txt" % (index + 1)), t, 0, index, 0, index)
+		sim.god_mode = true
+		var bot := Bot.new()
+		var time := 0.0
+		var clean := true
+		while not sim.finished and time < 900.0:
+			sim.effects[PowerUps.JOKE_BALLS[index % 3]] = 10.0
+			if sim.has_stuck_ball():
+				sim.primary()
+			sim.step(1.0 / 60.0, bot.paddle_delta(sim, 1.0 / 60.0))
+			time += 1.0 / 60.0
+			var r := sim.ball_radius()
+			for b in sim.balls:
+				clean = clean and b.pos.is_finite() and b.pos.x >= sim.wall_left + r - 1.0 and b.pos.x <= sim.wall_right - r + 1.0 and b.pos.y >= GameSim.TOP + r - 1.0
+			sim.events.clear()
+		_check(sim.finished, "level %d with a huge ball is not finished" % (index + 1))
+		_check(clean, "level %d: huge ball outside" % (index + 1))
+	# All of them can fall from the first level on.
+	var rng := RandomNumberGenerator.new()
+	var seen := {}
+	for i in 2000:
+		seen[PowerUps.pick(rng, false)] = true
+	for id: String in ["ebony", "serial", "windue", "print", "foerter"]:
+		_check(seen.has(id) and PowerUps.GOOD.has(id), "%s never falls" % id)
 
 
 func _effect_rules() -> void:
@@ -569,7 +629,7 @@ func _effect_rules() -> void:
 	for id in PowerUps.all():
 		if id not in PowerUps.INSTANT and id != "narrow" and id != "fast" and id != "small" and id != "slippery":
 			sim.apply(id)
-	_check(sim.effects.size() == 8, "expected eight effects, got %s" % [sim.effects.keys()])
+	_check(sim.effects.size() == 10, "expected ten effects, got %s" % [sim.effects.keys()])
 	var warned := 0
 	for i in 60 * 16:
 		sim.primary()
@@ -725,7 +785,7 @@ func _items() -> void:
 	var seen := {}
 	for i in 2000:
 		seen[PowerUps.pick(rng, i % 2 == 0)] = true
-	_check(seen.size() == 16 and Art.ICONS.size() == 16 and PowerUps.LABELS.size() == 16, "power-up lists differ")
+	_check(seen.size() == 21 and Art.ICONS.size() == 21 and PowerUps.LABELS.size() == 21, "power-up lists differ")
 
 
 func _saving() -> void:

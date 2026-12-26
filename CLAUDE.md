@@ -117,6 +117,15 @@ so they never touch the real Pictures folder or wallpaper.
   run `--import`. The game only plays the files. `Sfx.speak(id)` plays one line at a time and lowers the "Effects" bus.
 - A new power-up needs a line. The `_voices` test checks files and lengths. "Voice >" in the F1 panel plays them in turn.
 
+## Font and family jokes
+
+- `assets/fonts/babcia.ttf` and `babcia_bold.ttf` are our own pixel font, drawn as text in `tools/make_font.gd`. After a change
+  run the tool, then `--import`. `_font_glyphs` checks that every character in the scripts and levels exists.
+  Developer texts (F1 panel) keep Godot's font. Letters missing in captions also come from it.
+- Joke power-ups: `ebony` (weather, `game/weather.gd`, between photo and texts), `serial`, `windue`, `foerter` (balls twice as large as
+  `big`, drawn by `Art.joke_ball`) and `print` (all texts fat and larger, `Screens.set_text_scale`). Font sizes use `_fs`, other sizes `_px`.
+- `PowerUps.GROUPS`: only one effect of a group is active. `tests/joke_screens.gd -- C:/folder 1920x1080` takes pictures of them.
+
 ## Paddle bounce
 
 - `GameSim._paddle_contact` is the only contact rule and `_paddle_direction` the only place that picks an angle.

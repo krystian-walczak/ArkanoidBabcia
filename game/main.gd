@@ -38,6 +38,7 @@ var tuning_file_override := ""
 var gm := GmPanel.new()
 var screens := Screens.new()
 var view := GameView.new()
+var weather := Weather.new()
 var sfx := Sfx.new()
 var confetti := Confetti.new()
 
@@ -45,8 +46,11 @@ var _bot := Bot.new()
 var _photo := TextureRect.new()
 var _photo_material := ShaderMaterial.new()
 var _game_picture := TextureRect.new()
+var _weather_picture := TextureRect.new()
+var _weather_viewport := SubViewport.new()
 var _border := Control.new()
 var _gm_tag := Label.new()
+## For the developer texts. The game has its own font, see _pixel_font().
 var _font := FontVariation.new()
 var _game_rect := Rect2()
 var _mouse_move := 0.0
@@ -87,6 +91,8 @@ func _ready() -> void:
 		or "--gm" in OS.get_cmdline_user_args()
 	_font.base_font = ThemeDB.fallback_font
 	_font.variation_embolden = 0.6
+	screens.font = _pixel_font("res://assets/fonts/babcia.ttf")
+	screens.fat_font = _pixel_font("res://assets/fonts/babcia_bold.ttf")
 	for file in DirAccess.get_files_at(LEVEL_DIR):
 		if file.ends_with(".txt"):
 			_levels.append(file)
@@ -112,6 +118,17 @@ func _ready() -> void:
 		pause_on_focus_loss = false
 		gm.set_bot(true)
 		_on_chosen("play")
+
+
+## The game's own font, see tools/make_font.gd. Letters it lacks, for example in captions, come from Godot's font.
+func _pixel_font(path: String) -> FontVariation:
+	var file := load(path) as FontFile
+	file.hinting = TextServer.HINTING_NONE
+	file.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	var font := FontVariation.new()
+	font.base_font = file
+	font.fallbacks = [ThemeDB.fallback_font]
+	return font
 
 
 func _beside_exe(file: String) -> String:
@@ -148,16 +165,27 @@ func _build_scene() -> void:
 	_photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back.add_child(_photo)
 
+	_weather_viewport.size = Vector2i(GAME_SIZE)
+	_weather_viewport.transparent_bg = true
+	_weather_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_weather_viewport.add_child(weather)
+	add_child(_weather_viewport)
+	_weather_picture.texture = _weather_viewport.get_texture()
+	_weather_picture.visible = false
+	back.add_child(_weather_picture)
+
 	var middle := _layer(0)
 	_game_picture.texture = viewport.get_texture()
-	_game_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_game_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_game_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for picture: TextureRect in [_game_picture, _weather_picture]:
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# The viewport already multiplied its colours by their alpha. Doing it again would darken
 	# everything see-through.
 	var blend := CanvasItemMaterial.new()
 	blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
 	_game_picture.material = blend
+	_weather_picture.material = blend
 	middle.add_child(_game_picture)
 	_border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -236,11 +264,13 @@ func _layout() -> void:
 	_game_rect = Rect2(((window - GAME_SIZE * factor) * 0.5).floor(), GAME_SIZE * factor)
 	_game_picture.position = _game_rect.position
 	_game_picture.size = _game_rect.size
+	_weather_picture.position = _game_rect.position
+	_weather_picture.size = _game_rect.size
 	_place_photo()
 	_gm_tag.add_theme_font_override("font", _font)
 	_gm_tag.add_theme_font_size_override("font_size", maxi(12, roundi(22 * window.y / 1080.0)))
 	_gm_tag.position = Vector2(_game_rect.position.x + 12 * factor, _game_rect.end.y - 14 * factor)
-	screens.layout(window, _game_rect, _font)
+	screens.layout(window, _game_rect)
 	gm.layout(window, _font)
 	if library.texture(_photo_id, _screen_size()) == null:
 		_show_photo(_photo_id, _effect)
@@ -297,6 +327,7 @@ func start_level(in_sandbox: bool = false) -> void:
 	sim.start(level, tuning, gm.difficulty, randi(), save.score, 0 if testing else (level_index - Generator.FIRST if _is_endless() else level_index))
 	sim.sandbox = in_sandbox
 	_message_time = 0.0
+	weather.strength = 0.0
 	confetti.clear()
 	view.show_sim(sim)
 	_clarity = tuning.clarity(0.0)
@@ -478,6 +509,7 @@ func _process(delta: float) -> void:
 		if _win_time >= REWARD_DELAY:
 			_set_state(State.REWARD)
 	view.animate(dt)
+	_update_weather(dt)
 	if library.poll():
 		_take_photo()
 		if state == State.ALBUM and not _album_photo:
@@ -504,6 +536,13 @@ func _play(dt: float) -> void:
 	sim.god_mode = gm.endless_lives
 	sim.step(dt, move)
 	_handle_events()
+
+
+func _update_weather(dt: float) -> void:
+	weather.animate(dt, sim.effects.has("ebony"))
+	var on := weather.strength > 0.0 and _game_picture.visible
+	_weather_picture.visible = on
+	_weather_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 
 
 func _keyboard_move(dt: float) -> float:
@@ -616,6 +655,7 @@ func _update_photo(dt: float) -> void:
 func _update_hud() -> void:
 	var playing := state == State.PLAYING or state == State.PAUSED
 	var hint := ""
+	screens.set_text_scale(tuning.fat_print_factor if playing and sim.effects.has("print") else 1.0)
 	if state == State.PLAYING and sim.has_stuck_ball() and not sandboxing:
 		hint = "Kliknij, aby wypuścić piłkę"
 	screens.set_hud(playing, "Test" if testing else ("Plansza %d" % (level_index - Generator.FIRST + 1) if _is_endless() else "Poziom %d" % (level_index + 1)), sim.score, hint)

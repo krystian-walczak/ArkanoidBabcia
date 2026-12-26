@@ -299,7 +299,15 @@ func _draw() -> void:
 		for i in trail.size():
 			var half := roundf(lerpf(1.0, radius * 0.6, float(i) / trail.size()))
 			draw_rect(Rect2(trail[i].round() - Vector2(half, half), Vector2(half, half) * 2.0), Color(1.0, 0.93, 0.6, 0.18 + 0.3 * i / trail.size()))
+	var joke := sim.joke_ball()
+	if joke != "":
+		ball = _art("joke%s%s" % [joke, piercing], Art.joke_ball.bind(joke, piercing))
 	for b in sim.balls:
+		if joke != "":
+			# The picture is drawn for a radius of 17 pixels.
+			var size := (ball.get_size() * radius / 17.0).round()
+			draw_texture_rect(ball, Rect2((b.pos - size * 0.5).round(), size), false)
+			continue
 		draw_texture(ball, (b.pos - ball.get_size() * 0.5).round())
 	for c in sim.capsules:
 		draw_texture(_art("capsule" + c.id, Art.capsule.bind(c.id)), (c.pos - GameSim.CAPSULE * 0.5).round())
@@ -370,8 +378,10 @@ func _draw_paddle() -> void:
 ## Icons with shrinking bars for the active timed effects, on both sides of the hearts.
 func _draw_timers() -> void:
 	var i := 0
+	# The fat level number needs more room.
+	var from := 140.0 if sim.effects.has("print") else 118.0
 	for id in sim.effects:
-		var x := 118.0 + i * 26.0 if i < 5 else 390.0 + (i - 5) * 26.0
+		var x := from + i * 26.0 if i < 5 else 390.0 + (i - 5) * 26.0
 		var full := sim.tuning.reversed_time if id == "reversed" else sim.tuning.effect_time
 		draw_texture(_art("badge" + id, Art.badge.bind(id)), Vector2(x, 3))
 		draw_rect(Rect2(x - 3, 18, 19, 4), Art.OUTLINE)

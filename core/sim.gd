@@ -215,11 +215,21 @@ func ball_speed(b: Ball = null) -> float:
 
 
 func ball_radius() -> float:
+	if joke_ball() != "":
+		return minf(tuning.ball_radius * tuning.big_ball_factor * tuning.joke_ball_factor, 20.0)
 	if effects.has("big"):
 		return minf(tuning.ball_radius * tuning.big_ball_factor, 12.0)
 	if effects.has("small"):
 		return maxf(tuning.ball_radius * tuning.small_ball_factor, 2.5)
 	return tuning.ball_radius
+
+
+## The joke picture that the balls show now, or "".
+func joke_ball() -> String:
+	for id in PowerUps.JOKE_BALLS:
+		if effects.has(id):
+			return id
+	return ""
 
 
 ## Furthest distance from the paddle's centre at which a ball is saved. The same value scales the
@@ -374,7 +384,10 @@ func apply(id: String) -> void:
 	if effects.has(opposite):
 		effects.erase(opposite)
 	else:
-		effects.erase(PowerUps.REPLACES.get(id, ""))
+		for group: Array in PowerUps.GROUPS:
+			if id in group:
+				for other: String in group:
+					effects.erase(other)
 		effects[id] = tuning.reversed_time if id == "reversed" else tuning.effect_time
 	pending_slide = 0.0
 	_keep_paddle_inside()

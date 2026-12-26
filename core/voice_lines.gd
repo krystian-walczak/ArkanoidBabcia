@@ -9,6 +9,8 @@ const TEXT: Dictionary[String, String] = {
 	"life": "Dodatkowe życie!", "points": "Bonus!",
 	"narrow": "Mała paletka!", "fast": "Szybka piłka!", "small": "Mała piłka!", "slippery": "Ślisko!",
 	"reversed": "Odwrotnie!", "fewer": "Mniej punktów!",
+	"ebony": "Hebanowe powietrze!", "serial": "Tureckie seriale!", "windue": "Windue!", "print": "Tłusty wydruk!",
+	"foerter": "Foerter!",
 	"chain": "Wielka reakcja!"}
 const MAX_SECONDS := 1.2
 

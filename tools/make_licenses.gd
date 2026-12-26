@@ -1,11 +1,10 @@
 extends SceneTree
-## Writes the licence notices of Godot, its libraries and the title font. Called by build_release.ps1.
+## Writes the licence notices of Godot and its libraries. The game's font is our own. Called by build_release.ps1.
 ## Run: godot --headless --path . --script res://tools/make_licenses.gd -- <output file>
 
 
 func _initialize() -> void:
 	var text := "This game uses the Godot Engine (https://godotengine.org/license).\n\n" + Engine.get_license_text()
-	text += "\n\n==== Title font: Pixelify Sans ====\n\n" + FileAccess.get_file_as_string("res://assets/fonts/PixelifySans-OFL.txt")
 	text += "\n\n==== Components of the Godot Engine ====\n"
 	for component: Dictionary in Engine.get_copyright_info():
 		text += "\n%s\n" % component.name
