@@ -1,4 +1,4 @@
-ARKANOID BABCI
+BABCI ARKANOID
 
 Jak zacząć: kliknij dwa razy plik ArkanoidBabcia.
 

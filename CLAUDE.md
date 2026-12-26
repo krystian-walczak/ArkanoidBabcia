@@ -133,6 +133,11 @@ so they never touch the real Pictures folder or wallpaper.
   run `--import`. The game only plays the files. `Sfx.speak(id)` plays one line at a time and lowers the "Effects" bus.
 - A new power-up needs a line. The `_voices` test checks files and lengths. "Voice >" in the F1 panel plays them in turn.
 
+## Logo
+
+- `tools/make_logo.gd` draws the brick tulip: `assets/logo.png` (main menu) and `assets/icon.png` (the .exe). Then run `--import`.
+- The title on screen is "Babci Arkanoid". File, folder and repository names stay `ArkanoidBabcia`: updates and saves depend on them.
+
 ## Font and family jokes
 
 - `assets/fonts/babcia.ttf` and `babcia_bold.ttf` are our own pixel font, drawn as text in `tools/make_font.gd`. After a change

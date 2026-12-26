@@ -1,5 +1,5 @@
 extends SceneTree
-## Draws the built-in placeholder photo and the game icon. No real photos involved.
+## Draws the built-in placeholder photo. The icon comes from make_logo.gd. No real photos involved.
 ## Run: godot --headless --path . --script res://tools/make_placeholder.gd
 
 const W := 1920
@@ -13,15 +13,6 @@ func _initialize() -> void:
 			img.set_pixel(x, y, _scene(x, y))
 	print("placeholder: ", error_string(img.save_png("res://assets/placeholder.png")))
 
-	var icon := Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
-	icon.fill_rect(Rect2i(16, 16, 224, 224), Color("20264a"))
-	var colors: Array[Color] = [Color("e8384f"), Color("ffd23f"), Color("38b048")]
-	for row in 3:
-		for col in 3:
-			icon.fill_rect(Rect2i(32 + col * 66, 36 + row * 32, 58, 24), colors[(row + col) % 3])
-	icon.fill_rect(Rect2i(112, 156, 28, 28), Color.WHITE)
-	icon.fill_rect(Rect2i(72, 204, 112, 20), Color("9fb4d8"))
-	print("icon: ", error_string(icon.save_png("res://assets/icon.png")))
 	quit()
 
 

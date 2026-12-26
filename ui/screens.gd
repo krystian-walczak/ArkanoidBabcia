@@ -114,7 +114,7 @@ func open(kind: String, data: Dictionary = {}) -> void:
 	add_child(_content)
 	match kind:
 		"menu":
-			_card("Arkanoid Babci", 110, "", [["Graj", "play"], ["Album ze zdjęciami", "album"], ["Ustawienia", "settings"], ["Koniec", "quit"]])
+			_add_logo(_card("Babci Arkanoid", 110, "", [["Graj", "play"], ["Album ze zdjęciami", "album"], ["Ustawienia", "settings"], ["Koniec", "quit"]]))
 		"modes":
 			_modes()
 		"board":
@@ -147,6 +147,19 @@ func open(kind: String, data: Dictionary = {}) -> void:
 		"update_failed":
 			_card("Nie udało się", 84, "Gra działa dalej jak dotąd.", [["Jeszcze raz", "update_accept"], ["Później", "update_later"]]
 				if data.get("version", "") != "" else [["Graj dalej", "update_later"]])
+
+
+## The brick tulip above the title, in whole multiples so that the pixels stay square.
+func _add_logo(box: VBoxContainer) -> void:
+	var picture := load("res://assets/logo.png") as Texture2D
+	var logo := TextureRect.new()
+	logo.texture = picture
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.texture_filter = TEXTURE_FILTER_NEAREST
+	logo.custom_minimum_size = picture.get_size() * maxf(1.0, floorf(4.0 * ui_scale + 0.3))
+	logo.size_flags_horizontal = SIZE_SHRINK_CENTER
+	box.add_child(logo)
+	box.move_child(logo, 0)
 
 
 func kind() -> String:
@@ -439,7 +452,7 @@ func _board_row(grid: GridContainer, texts: Array, color: Color) -> void:
 func _name_entry() -> void:
 	var box := _card("Brawo! Wszystkie poziomy!" if _data.get("complete", false) else "Koniec gry!", 84, "", [])
 	box.add_child(_label("Miejsce %d: %s" % [_data.get("place", 1), Polish.points(_data.get("score", 0))], 54, TEXT))
-	box.add_child(_label("Wpisz swoje imię:", 44, TEXT))
+	box.add_child(_label("Wpisz imię na klawiaturze albo klikaj litery:", 44, TEXT))
 	_name_label = _label("", 90, Color("ffd23f"))
 	box.add_child(_name_label)
 	set_name_text(_data.get("name", ""))

@@ -105,6 +105,7 @@ func _ready() -> void:
 	Input.use_accumulated_input = false
 	RenderingServer.set_default_clear_color(Color("0d1226"))
 	get_tree().auto_accept_quit = true
+	get_window().title = "Babci Arkanoid"
 	_load_saved_tuning()
 	gm_enabled = OS.has_feature("editor") or FileAccess.file_exists(_beside_exe("gamemaster.txt")) \
 		or "--gm" in OS.get_cmdline_user_args()
@@ -543,7 +544,8 @@ func _input(event: InputEvent) -> void:
 					_on_gm_command("shrink")
 
 
-## Typing the name on the keyboard. The letters on the screen do the same.
+## Typing the name on the keyboard. The letters on the screen do the same. A key that is held down does not repeat its
+## letter: it can still be A or D from moving the paddle.
 func _name_key(event: InputEventKey) -> void:
 	var letter := char(event.unicode).to_upper() if event.unicode >= 32 else ""
 	if event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
@@ -551,7 +553,7 @@ func _name_key(event: InputEventKey) -> void:
 			_on_chosen("name_done")
 	elif event.keycode == KEY_BACKSPACE:
 		_on_chosen("erase")
-	elif letter != "" and (letter in Leaderboard.LETTERS or letter in " 0123456789"):
+	elif letter != "" and not event.echo and (letter in Leaderboard.LETTERS or letter in " 0123456789"):
 		_on_chosen("letter:" + letter)
 
 

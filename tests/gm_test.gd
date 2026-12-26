@@ -327,9 +327,15 @@ func _arcade() -> void:
 	_check(_main.state == 12, "the name comes before the menu")
 	var key := InputEventKey.new()
 	key.pressed = true
+	_main._name_opened -= 1000
+	key.keycode = KEY_A
+	key.unicode = "a".unicode_at(0)
+	key.echo = true
+	_main._unhandled_input(key)
+	_check(_main._typed == "ŻAK", "a key still held from playing types nothing")
+	key.echo = false
 	key.keycode = KEY_O
 	key.unicode = "ó".unicode_at(0)
-	_main._name_opened -= 1000
 	_main._unhandled_input(key)
 	key.keycode = KEY_ENTER
 	key.unicode = 0
