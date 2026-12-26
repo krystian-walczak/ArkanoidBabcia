@@ -143,6 +143,9 @@ extends Resource
 @export_range(0, 200, 10) var confetti_pieces: int = 90
 @export_range(0, 1, 0.05) var sound_volume: float = 0.7
 @export_range(0, 0.3, 0.01) var pitch_variation: float = 0.06
+@export_range(0, 1, 0.05) var voice_volume: float = 0.9
+## How much quieter the other sounds are while the robot speaks, in dB.
+@export_range(0, 20, 1) var voice_duck: float = 6.0
 
 @export_group("Score")
 @export_range(0, 100, 5) var brick_points: int = 10

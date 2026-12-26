@@ -67,6 +67,8 @@ var _blocks_page := 0
 var _settings_from := State.MENU
 var _saving := -1
 var _saving_result := {}
+## The next line for the Game Master button.
+var _voice_test := 0
 var _message := ""
 var _message_good := true
 var _message_large := false
@@ -423,6 +425,7 @@ func _toggle_fullscreen() -> void:
 ## The window starts in full screen, so only the other choice needs a change.
 func _apply_settings() -> void:
 	sfx.volume = float(save.volume) / SaveGame.MAX_VOLUME
+	sfx.voice_on = save.voice
 	gm.vsync = save.vsync
 	if not save.vsync:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -431,7 +434,7 @@ func _apply_settings() -> void:
 
 
 func _open_settings() -> void:
-	screens.open("settings", {"volume": save.volume, "vsync": save.vsync, "fullscreen": save.fullscreen})
+	screens.open("settings", {"volume": save.volume, "vsync": save.vsync, "fullscreen": save.fullscreen, "voice": save.voice})
 
 
 func _process(delta: float) -> void:
@@ -515,6 +518,8 @@ func _handle_events() -> void:
 			GameSim.Ev.HONEY:
 				sfx.play("m_honey")
 			GameSim.Ev.CHAIN:
+				if e.length == tuning.big_chain_from:
+					sfx.speak("chain")
 				if e.length >= tuning.chain_label_from:
 					_show_message("Wielka reakcja!" if e.length >= tuning.big_chain_from else "Reakcja x%d!" % e.length, true, true)
 			GameSim.Ev.CHAIN_END:
@@ -538,6 +543,7 @@ func _handle_events() -> void:
 				var good := PowerUps.GOOD.has(e.id)
 				view.sparkle(good)
 				sfx.play("life" if e.id == "life" else ("good" if good else "bad"))
+				sfx.speak(e.id)
 				_show_message(PowerUps.LABELS[e.id], good)
 			GameSim.Ev.BALL_LOST:
 				if sim.lives > 0:
@@ -642,6 +648,16 @@ func _on_chosen(action: String) -> void:
 			save.save_game()
 			# An example at the new volume.
 			sfx.play("m_classic")
+			_open_settings()
+		"voice":
+			save.voice = not save.voice
+			sfx.voice_on = save.voice
+			save.save_game()
+			# An example, or silence at once.
+			if save.voice:
+				sfx.speak("points")
+			else:
+				sfx.stop_voice()
 			_open_settings()
 		"fullscreen":
 			_toggle_fullscreen()
@@ -786,6 +802,11 @@ func _on_gm_command(id: String) -> void:
 			_set_state(State.PLAYING)
 		"vsync":
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if gm.vsync else DisplayServer.VSYNC_DISABLED)
+		"voice":
+			var line: String = VoiceLines.TEXT.keys()[_voice_test % VoiceLines.TEXT.size()]
+			_voice_test += 1
+			sfx.speak(line)
+			gm.show_message("%s: %s" % [line, VoiceLines.TEXT[line]])
 		"win", "clear", "life", "shrink":
 			if state != State.PLAYING:
 				return

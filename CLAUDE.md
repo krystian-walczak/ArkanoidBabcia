@@ -106,6 +106,12 @@ so they never touch the real Pictures folder or wallpaper.
   Use `GameSim.block_rect(cell, block)` for the place of a real block, `cell_rect` only for an empty cell.
 - F8 thins out the level and shrinks. `tests/arena_test.gd` runs in parts, `tests/arena_screens.gd -- out.png 6` draws it.
 
+## Robot voice
+
+- `core/voice_lines.gd` has the texts. `tools/make_voices.gd` turns them into `assets/voices/*.wav` with eSpeak NG, then
+  run `--import`. The game only plays the files. `Sfx.speak(id)` plays one line at a time and lowers the "Effects" bus.
+- A new power-up needs a line. The `_voices` test checks files and lengths. "Voice >" in the F1 panel plays them in turn.
+
 ## Paddle bounce
 
 - `GameSim._paddle_contact` is the only contact rule and `_paddle_direction` the only place that picks an angle.

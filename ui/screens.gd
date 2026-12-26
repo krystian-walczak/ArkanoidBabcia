@@ -154,7 +154,7 @@ func _settings() -> void:
 	text.custom_minimum_size.x = _px(520)
 	row.add_child(text)
 	row.add_child(_bar_button("+", "louder", 140, 64))
-	for line: Array in [["Pełny ekran: %s" % ("tak" if _data.get("fullscreen", true) else "nie"), "fullscreen"],
+	for line: Array in [["Głos robota: %s" % ("tak" if _data.get("voice", true) else "nie"), "voice"], ["Pełny ekran: %s" % ("tak" if _data.get("fullscreen", true) else "nie"), "fullscreen"],
 			["Płynny obraz (V-Sync): %s" % ("tak" if _data.get("vsync", true) else "nie"), "vsync"], ["Gotowe", "settings_done"]]:
 		var b := _button(line[0], line[1], line[1] == "settings_done")
 		b.size_flags_horizontal = SIZE_SHRINK_CENTER

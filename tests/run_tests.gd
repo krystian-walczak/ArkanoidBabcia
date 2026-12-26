@@ -9,7 +9,7 @@ func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
 			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs,
 			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
-			_generated, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bot_generated_a, _bot_generated_b, _bot_generated_c]:
+			_generated, _settings, _chains_a, _chains_b, _chains_c, _introductions, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c]:
 		var only := OS.get_cmdline_user_args()
 		if not only.is_empty() and String(test.get_method()) not in only:
 			continue
@@ -138,15 +138,16 @@ func _settings() -> void:
 	save.path = path
 	save.volume = 2
 	save.vsync = false
+	save.voice = false
 	save.fullscreen = false
 	_check(save.save_game(), "settings are written")
 	var again := SaveGame.new()
 	again.path = path
-	_check(again.load_game() and again.volume == 2 and not again.vsync and not again.fullscreen, "settings are read back")
+	_check(again.load_game() and again.volume == 2 and not again.vsync and not again.voice and not again.fullscreen, "settings are read back")
 	FileAccess.open(path, FileAccess.WRITE).store_string('{"difficulty":1,"level":4,"unlocked":4,"score":90}')
 	again = SaveGame.new()
 	again.path = path
-	_check(again.load_game() and again.level == 4 and again.volume == 5 and again.vsync and again.fullscreen, "older saves still work")
+	_check(again.load_game() and again.level == 4 and again.volume == 5 and again.vsync and again.voice and again.fullscreen, "older saves still work")
 	FileAccess.open(path, FileAccess.WRITE).store_string('{"difficulty":1,"level":4,"unlocked":4,"score":90,"volume":"x","vsync":7,"fullscreen":[]}')
 	_check(again.load_game() and again.level == 4 and again.volume == 5 and again.vsync, "damaged settings do not lose the progress")
 	DirAccess.remove_absolute(path)
@@ -201,6 +202,31 @@ func _introductions() -> void:
 			_check(id != "concrete" or index > 4, "concrete in level %d" % (index + 1))
 		_check(fresh <= 3, "level %d introduces %d materials" % [index + 1, fresh])
 	_check(known.size() == 20, "only %d materials by level 14" % known.size())
+
+
+## Every power-up has a line, and each file is short, loud enough and not clipped.
+func _voices() -> void:
+	for id in PowerUps.all() + (["chain"] as Array[String]):
+		_check(VoiceLines.TEXT.has(id), "no voice line for %s" % id)
+	_check(VoiceLines.TEXT.size() == PowerUps.all().size() + 1, "a voice line without a use")
+	var known := {}
+	for id in VoiceLines.TEXT:
+		var wav := AudioStreamWAV.load_from_file(ProjectSettings.globalize_path(VoiceLines.file(id)))
+		_check(wav != null and wav.format == AudioStreamWAV.FORMAT_16_BITS, "voice %s cannot be read" % id)
+		if wav == null:
+			continue
+		var peak := 0
+		var energy := 0.0
+		for i in wav.data.size() / 2:
+			var value := absi(wav.data.decode_s16(i * 2))
+			peak = maxi(peak, value)
+			energy += pow(value / 32768.0, 2.0)
+		var loud := sqrt(energy / (wav.data.size() / 2))
+		_check(wav.get_length() > 0.25 and wav.get_length() <= VoiceLines.MAX_SECONDS, "voice %s is %.2f s long" % [id, wav.get_length()])
+		_check(peak > 20000 and peak < 32000 and loud > 0.1, "voice %s: peak %d, loudness %.2f" % [id, peak, loud])
+		_check(not known.has(wav.data.hex_encode().md5_text()), "voice %s is a copy" % id)
+		known[wav.data.hex_encode().md5_text()] = true
+		print("  %s: %.2f s, loudness %.2f" % [id, wav.get_length(), loud])
 
 
 func _bot_generated_a() -> void:

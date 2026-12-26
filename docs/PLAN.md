@@ -9,7 +9,7 @@ Status: the first brief is done. Gameplay update 1 (`docs/SPEC_UPDATE1.md`) is i
 3. [x] Chain reactions, effects, labels, sandbox (F7). STOP for the user's test.
 4. [x] Rework the 30 levels and the generator, largest chain of each level (`docs/LEVELS.md`), new contact sheet.
 5. [x] Shrinking arena.
-6. [ ] Robot voice. Ask before installing eSpeak NG.
+6. [x] Robot voice.
 7. [ ] Final checks and the gift build.
 
 Decisions:
@@ -29,6 +29,9 @@ Decisions:
   as scattered; neighbours do not, the old help covers them. The old help waits until the last step is done.
   A lost life keeps the small arena, a new try restores it. Blocks form rows of four just below the ceiling.
   Bot, 200 generated levels, no other help: average 241 s to 218 s, slowest 703 s to 364 s.
+- Robot voice: eSpeak NG 1.52.0 (GPLv3, which does not cover its output), only on the development PC. The WAV files are
+  in the repo. Light ring modulation, echo and coarse steps. Other sounds are 6 dB quieter during speech.
+  "Wielka reakcja!" is said once, at the tenth reaction. The voice follows the main volume.
 - Chain bonus: 10 points for the second reaction, 20 for the third, and so on up to 200.
 
 ## Decisions
