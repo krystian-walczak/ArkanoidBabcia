@@ -10,7 +10,7 @@ Status: the first brief is done. Gameplay update 1 (`docs/SPEC_UPDATE1.md`) is i
 4. [x] Rework the 30 levels and the generator, largest chain of each level (`docs/LEVELS.md`), new contact sheet.
 5. [x] Shrinking arena.
 6. [x] Robot voice.
-7. [ ] Final checks and the gift build.
+7. [x] Final checks and the gift build.
 
 Decisions:
 
@@ -32,6 +32,9 @@ Decisions:
 - Robot voice: eSpeak NG 1.52.0 (GPLv3, which does not cover its output), only on the development PC. The WAV files are
   in the repo. Light ring modulation, echo and coarse steps. Other sounds are 6 dB quieter during speech.
   "Wielka reakcja!" is said once, at the tenth reaction. The voice follows the main volume.
+- Final check: all tests pass. 1000 generated and 30 handmade levels finished with the ball alone, none stuck. Eight generated
+  ones took 10 to 15 minutes; with the shrinking arena the same eight took 2.5 to 8. Gift .exe: played, won and saved.
+  Frame times at 1080p: 4.2 ms on average, 99% below 9.2 ms, and one frame of about 35 ms when a photo loads.
 - Chain bonus: 10 points for the second reaction, 20 for the third, and so on up to 200.
 
 ## Decisions
