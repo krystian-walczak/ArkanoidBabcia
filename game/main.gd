@@ -41,6 +41,7 @@ var view := GameView.new()
 var weather := Weather.new()
 var sfx := Sfx.new()
 var confetti := Confetti.new()
+var updater := Updater.new()
 
 var _bot := Bot.new()
 var _photo := TextureRect.new()
@@ -83,6 +84,9 @@ var _message_time := 0.0
 
 
 func _ready() -> void:
+	if Updater.checked_version() != "":
+		_check_update()
+		return
 	Input.use_accumulated_input = false
 	RenderingServer.set_default_clear_color(Color("0d1226"))
 	get_tree().auto_accept_quit = true
@@ -113,11 +117,22 @@ func _ready() -> void:
 	_layout()
 	start_level()
 	_set_state(State.MENU)
+	add_child(updater)
 	if gm_enabled and "--bot" in OS.get_cmdline_user_args():
 		# For testing the exported game without anyone at the keyboard.
 		pause_on_focus_loss = false
 		gm.set_bot(true)
 		_on_chosen("play")
+
+
+## An older version has downloaded this one and wants to know if it works. Reads no save and opens no photos.
+func _check_update() -> void:
+	set_process(false)
+	var ok := Updater.checked_version() == Updater.current() and load("res://photos/reveal.gdshader") is Shader \
+		and load("res://assets/fonts/babcia.ttf") is FontFile and DirAccess.get_files_at(LEVEL_DIR).size() >= Generator.FIRST
+	for file in DirAccess.get_files_at(LEVEL_DIR):
+		ok = ok and Level.load_file(LEVEL_DIR + file).errors.is_empty()
+	get_tree().quit(Updater.CHECK_OK if ok else 1)
 
 
 ## The game's own font, see tools/make_font.gd. Letters it lacks, for example in captions, come from Godot's font.
@@ -340,6 +355,7 @@ func start_level(in_sandbox: bool = false) -> void:
 
 func _set_state(next: State) -> void:
 	state = next
+	updater.hold = next in [State.PLAYING, State.WINNING, State.INTRO]
 	_photo_shift = 0.0
 	_album_photo = false
 	match next:
@@ -494,7 +510,8 @@ func _apply_settings() -> void:
 func _open_settings() -> void:
 	screens.open("settings", {"volume": save.volume, "vsync": save.vsync, "fullscreen": save.fullscreen, "voice": save.voice,
 		# Another difficulty restarts the level, so it cannot be changed during a pause.
-		"difficulty": DIFFICULTIES[save.difficulty] if _settings_from == State.MENU else ""})
+		"difficulty": DIFFICULTIES[save.difficulty] if _settings_from == State.MENU else "",
+		"version": updater.describe()})
 
 
 func _process(delta: float) -> void:

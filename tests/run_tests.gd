@@ -9,7 +9,7 @@ func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
 			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs, _jokes, _no_endless_path,
 			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
-			_generated, _random_seeds, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bigger_blocks, _extra_balls, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c]:
+			_generated, _random_seeds, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bigger_blocks, _extra_balls, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c, _updates]:
 		var only := OS.get_cmdline_user_args()
 		if not only.is_empty() and String(test.get_method()) not in only:
 			continue
@@ -60,6 +60,22 @@ func _level_files() -> void:
 		_check(level.unreachable().is_empty(), "%s has closed-in bricks" % file)
 		var n := level.destructible_count()
 		_check(n >= (60 if file == "01.txt" else 80) and n <= 180, "%s has %d bricks" % [file, n])
+
+
+func _updates() -> void:
+	for pair: Array in [["1.1.1", "1.1.0", true], ["v1.10.0", "1.9.9", true], ["2.0.0", "1.9.9", true], ["1.1.0", "1.1.0", false],
+			["1.0.9", "1.1.0", false], ["", "1.0.0", false], ["1.2", "1.0.0", false], ["1.2.x", "1.0.0", false], ["-2.0.0", "1.0.0", false]]:
+		_check(Updater.is_newer(pair[0], pair[1]) == pair[2], "version %s after %s" % [pair[0], pair[1]])
+	_check(not Updater._numbers(Updater.current()).is_empty(), "the version of the game has three numbers")
+	var asset := {"name": "ArkanoidBabcia-1.2.0.zip", "browser_download_url": Updater.DOWNLOADS + "v1.2.0/ArkanoidBabcia-1.2.0.zip", "digest": "sha256:" + "a".repeat(64)}
+	var good := {"tag_name": "v1.2.0", "draft": false, "prerelease": false, "assets": [asset]}
+	_check(Updater.read_release(JSON.stringify(good)).get("version") == "1.2.0", "a good release is understood")
+	for change: Dictionary in [{"tag_name": "nowa"}, {"tag_name": null}, {"draft": true}, {"prerelease": true}, {"assets": []}, {"assets": "x"}, {"assets": [3]},
+			{"assets": [asset.merged({"browser_download_url": "https://example.com/ArkanoidBabcia-1.2.0.zip"}, true)]},
+			{"assets": [asset.merged({"digest": null}, true)]}, {"assets": [asset.merged({"name": "inny.zip"}, true)]}]:
+		_check(Updater.read_release(JSON.stringify(good.merged(change, true))).is_empty(), "a strange release is refused: %s" % change)
+	for text: String in ["", "[]", "<html>", "{}"]:
+		_check(Updater.read_release(text).is_empty(), "a strange answer is refused: " + text)
 
 
 ## A ball hitting a flat row anywhere, seams included, breaks one brick and turns back.

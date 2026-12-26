@@ -127,3 +127,8 @@ Clarity follows the share of destroyed bricks: vague up to 50%, recognisable at 
 
 Input feel, sound, setting the real wallpaper, HEIC files from a real iPhone, and a first
 start on grandma's laptop (Windows SmartScreen may warn, because the .exe is unsigned).
+
+## Automatic updates (1.1.0)
+
+The user replaced "Fully offline" from the brief: the repository is public and the game updates itself from its releases, see `CLAUDE.md`.
+Photos are always copied by hand.

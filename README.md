@@ -1,7 +1,7 @@
 # ArkanoidBabcia
 
-A brick breaker for Grandma. Clearing the bricks reveals a family photo. Windows only, offline,
-no installation.
+A brick breaker for Grandma. Clearing the bricks reveals a family photo. Windows only, no
+installation, playable offline.
 
 ## Preparing the gift
 
@@ -91,6 +91,15 @@ $godot = "C:\Apps\Godot_v4.8-stable_win64\Godot_v4.8-stable_win64_console.exe"
 
 Exit code 0 and "ALL TESTS PASSED" mean everything is fine. `CLAUDE.md` lists the other checks.
 Building needs Godot 4.8 (standard version) and its Windows export templates.
+
+## Automatic updates
+
+The game looks for a newer release on this GitHub page when it starts, downloads it in the background and swaps itself when it
+is closed. Photos, captions and progress are never touched, and without internet nothing changes. The settings screen shows the
+version. The previous version stays in the folder `aktualizacja`. It sends no data about the player.
+
+- To switch it off, put an empty file named `bez_aktualizacji.txt` beside the .exe.
+- The game folder must be writable, so the desktop or Documents is fine, `C:\Program Files` is not.
 
 ## Progress
 

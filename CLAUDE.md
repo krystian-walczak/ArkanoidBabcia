@@ -15,7 +15,9 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
 
 - Never open, list, commit or upload the real photo folder (`zdjecia/`). Develop only with
   generated placeholders in `dev_photos/`.
-- Fully offline game: no networking code, telemetry or online services.
+- The game works offline. The only networking code is `game/updater.gd`, which the user asked for: it reads the public GitHub
+  releases and downloads a newer version. Never add telemetry, accounts or anything that sends data about the player.
+- The repository is public, history included. Before every push check that it holds no photos, private data or secrets.
 - Windows only, portable: unzip and run. No installer, no admin rights.
 - No background music, sound effects only.
 - Original art and sound only. Nothing copied from Arkanoid or Sega games.
@@ -46,7 +48,9 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
     & $godot --editor --path .                                             # editor
     powershell -ExecutionPolicy Bypass -File tools\build_release.ps1 -GameMaster   # omit -GameMaster for the gift
 
-`tools/make_zip.ps1 -Version 1.0.0` after a gift build packs `release/ArkanoidBabcia-1.0.0.zip` for a GitHub release, always without photos.
+Release: raise `config/version` in `project.godot`, commit, run `tools/build_release.ps1` and `tools/make_zip.ps1 -Version 1.1.0` (never contains
+photos), test the zip, then `gh release create v1.1.0 <zip>`. Every installed game then updates itself, so publish only tested builds.
+Tag, `config/version` and zip name must match, or the updater ignores the release.
 
 Level overview: `--script res://tools/contact_sheet.gd -- C:/full/path/docs/levels.png` (needs a window). Add a first level
 number, such as 31, to see generated ones.
@@ -152,3 +156,12 @@ so they never touch the real Pictures folder or wallpaper.
 - Input actions: `move_left`, `move_right`, `primary` (launch and fire), `pause`.
 - Commit `.uid` and `.import` files, never `.godot/` or `release/`.
 - The user may have the editor open: re-read `.tscn` and `project.godot` before editing.
+
+## Automatic updates
+
+- `game/updater.gd` downloads in the background, checks the SHA-256 from GitHub, starts the new version hidden with
+  `--update-check=<version>` (it must exit with 42) and swaps the files when the game closes. Any problem leaves the old game as it is.
+- It replaces only `Updater.FILES`, never photos, captions, `tuning.cfg` or saves. Keep the zip layout, the exit code and the check
+  argument working for ever: old installed versions depend on them. Saves must stay readable by newer versions.
+- Off in the editor, with `--bot`, with `-- --no-update`, or with a file `bez_aktualizacji.txt` beside the .exe.
+- `tests/update_server.gd` plays GitHub: start the exported game with `-- --update-from=http://127.0.0.1:<port>/latest`.

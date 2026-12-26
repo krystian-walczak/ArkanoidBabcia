@@ -182,6 +182,13 @@ func _settings() -> void:
 		var b := _button(line[0], line[1], line[1] == "settings_done")
 		b.size_flags_horizontal = SIZE_SHRINK_CENTER
 		box.add_child(b)
+	if _data.get("version", "") != "":
+		# In the corner: the card has no room to spare with "Tłusty wydruk".
+		var version := _label(_data.version, 30, TEXT)
+		version.grow_horizontal = GROW_DIRECTION_BEGIN
+		version.grow_vertical = GROW_DIRECTION_BEGIN
+		version.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, _px(24))
+		_content.add_child(version)
 
 
 ## A bar below the photo. The photo itself moves up, so nothing covers it.
