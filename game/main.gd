@@ -10,6 +10,8 @@ const SHIPPED_TUNING := "res://data/tuning.cfg"
 const LEVEL_DIR := "res://data/levels/"
 const TEST_LEVEL := "res://data/test_level.txt"
 const MESSAGE_TIME := 2.2
+## The pop-up can appear just when the player clicks something in the menu. Such a click must not start or refuse the update.
+const UPDATE_CLICK_DELAY := 600
 const PRAISE: Array[String] = ["Brawo, Babciu!", "Wspaniale, Babciu!", "Cudownie, Babciu!", "Pięknie, Babciu!"]
 const DIFFICULTIES: Array[String] = ["Łatwy", "Normalny", "Trudny"]
 
@@ -42,6 +44,8 @@ var weather := Weather.new()
 var sfx := Sfx.new()
 var confetti := Confetti.new()
 var updater := Updater.new()
+var _update_offered := false
+var _update_opened := 0
 
 var _bot := Bot.new()
 var _photo := TextureRect.new()
@@ -117,12 +121,27 @@ func _ready() -> void:
 	_layout()
 	start_level()
 	_set_state(State.MENU)
+	updater.found.connect(_offer_update)
+	updater.failed.connect(_open_update.bind("update_failed"))
+	updater.ready_to_restart.connect(get_tree().quit)
 	add_child(updater)
 	if gm_enabled and "--bot" in OS.get_cmdline_user_args():
 		# For testing the exported game without anyone at the keyboard.
 		pause_on_focus_loss = false
 		gm.set_bot(true)
 		_on_chosen("play")
+
+
+## The pop-up about a new version, only over the main menu and once per start. During a game it waits for the menu.
+func _offer_update() -> void:
+	if not _update_offered and updater.step == Updater.Step.FOUND and screens.kind() == "menu":
+		_update_offered = true
+		_open_update("update")
+
+
+func _open_update(kind: String) -> void:
+	_update_opened = Time.get_ticks_msec()
+	screens.open(kind, {"version": updater.version})
 
 
 ## An older version has downloaded this one and wants to know if it works. Reads no save and opens no photos.
@@ -355,12 +374,12 @@ func start_level(in_sandbox: bool = false) -> void:
 
 func _set_state(next: State) -> void:
 	state = next
-	updater.hold = next in [State.PLAYING, State.WINNING, State.INTRO]
 	_photo_shift = 0.0
 	_album_photo = false
 	match next:
 		State.MENU:
 			screens.open("menu", {"level": save.level + 1 if save.unlocked > 0 else 0, "endless": save.endless})
+			_offer_update()
 		State.PAUSED:
 			screens.open("pause")
 		State.LOST:
@@ -483,6 +502,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_chosen("menu")
 		elif state == State.INTRO:
 			_on_chosen("begin")
+		elif screens.kind().begins_with("update"):
+			_on_chosen("update_later")
 	elif event.is_action_pressed("primary") and state == State.INTRO and event is InputEventKey:
 		_on_chosen("begin")
 	elif event.is_action_pressed("primary") and state == State.PLAYING and not gm.visible:
@@ -534,6 +555,8 @@ func _process(delta: float) -> void:
 	_finish_saving()
 	_update_photo(minf(delta, MAX_FRAME))
 	_update_hud()
+	if screens.kind() == "update_running":
+		screens.set_progress(updater.progress())
 
 
 func _play(dt: float) -> void:
@@ -775,6 +798,15 @@ func _on_chosen(action: String) -> void:
 			level_index = save.level
 			start_level()
 			_set_state(State.MENU)
+		"update_accept", "update_later":
+			if Time.get_ticks_msec() - _update_opened < UPDATE_CLICK_DELAY:
+				return
+			if action == "update_later":
+				updater.cancel()
+				_set_state(State.MENU)
+			else:
+				screens.open("update_running", {"version": updater.version})
+				updater.accept()
 		"quit":
 			get_tree().quit()
 
@@ -910,6 +942,9 @@ func _on_gm_command(id: String) -> void:
 			_voice_test += 1
 			sfx.speak(line)
 			gm.show_message("%s: %s" % [line, VoiceLines.TEXT[line]])
+		"update":
+			_set_state(State.MENU)
+			_open_update("update")
 		"win", "clear", "life", "shrink":
 			if state != State.PLAYING:
 				return

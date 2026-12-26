@@ -94,9 +94,10 @@ Building needs Godot 4.8 (standard version) and its Windows export templates.
 
 ## Automatic updates
 
-The game looks for a newer release on this GitHub page when it starts, downloads it in the background and swaps itself when it
-is closed. Photos, captions and progress are never touched, and without internet nothing changes. The settings screen shows the
-version. The previous version stays in the folder `aktualizacja`. It sends no data about the player.
+When the game starts it looks for a newer release on this GitHub page. If there is one, a pop-up offers it: "Zaktualizuj" downloads
+it and restarts the game in the new version, "Później" asks again at the next start. Photos, captions and progress are never
+touched, and without internet nothing changes. The settings screen shows the version. The previous version stays in the folder
+`aktualizacja`. It sends no data about the player.
 
 - To switch it off, put an empty file named `bez_aktualizacji.txt` beside the .exe.
 - The game folder must be writable, so the desktop or Documents is fine, `C:\Program Files` is not.

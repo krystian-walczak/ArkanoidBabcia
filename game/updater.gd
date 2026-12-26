@@ -3,11 +3,17 @@ extends Node
 ## Automatic updates from the GitHub releases page. The only networking code of the game: it asks which version
 ## is the newest and downloads it. It sends nothing about the player.
 ##
-## 1. After the start, in the background: ask, download the zip, compare its checksum.
-## 2. Unpack into the folder "aktualizacja" and start the new version once, hidden. It must report its own number.
-## 3. When the game closes, swap the files. Never earlier: a running game still reads from its .exe.
+## 1. After the start, in the background: ask. A newer version is only announced, the player decides (accept).
+## 2. Download the zip, compare its checksum, unpack into the folder "aktualizacja" and start the new version once,
+##    hidden. It must report its own number.
+## 3. The game closes, swaps the files and starts again. Never swap earlier: a running game still reads from its .exe.
 ##
-## Every problem ends the update quietly and the game stays as it is. Photos and progress are never touched.
+## Every problem leaves the game as it is. Photos and progress are never touched.
+
+signal found
+signal failed
+## Time to close the game. It starts again by itself.
+signal ready_to_restart
 
 const SOURCE := "https://api.github.com/repos/krystian-walczak/ArkanoidBabcia/releases/latest"
 const DOWNLOADS := "https://github.com/krystian-walczak/ArkanoidBabcia/releases/download/"
@@ -23,16 +29,18 @@ const CHECK := "--update-check="
 ## The new version ends with this code if it works.
 const CHECK_OK := 42
 const CHECK_SECONDS := 60.0
-const START_DELAY := 3.0
+const START_DELAY := 0.3
+## Passed to the old version when the files could not be swapped, so it can say so.
+const FAILED := "--update-failed"
+## For tests: accept the update without a click and close the game when there is nothing left to do.
+const AUTO := "--update-auto"
 const MAX_ZIP := 300_000_000
 
-enum Step { IDLE, ASKING, DOWNLOADING, UNPACKING, WAITING, CHECKING, READY, OFF }
+enum Step { IDLE, ASKING, FOUND, DOWNLOADING, UNPACKING, CHECKING, READY, OFF }
 
 var step := Step.IDLE
 ## The newer version, once it is known.
 var version := ""
-## True while a level is being played: the new version is then not started for its check, which could make the ball stutter.
-var hold := false
 ## Why there is no update, for the log.
 var reason := ""
 
@@ -40,6 +48,7 @@ var _source := SOURCE
 var _downloads := DOWNLOADS
 var _request: HTTPRequest
 var _digest := ""
+var _url := ""
 var _thread: Thread
 var _process_id := -1
 var _waited := 0.0
@@ -47,7 +56,7 @@ var _waited := 0.0
 
 ## For the settings screen.
 func describe() -> String:
-	return "Wersja %s" % current() + ("\nNowa gotowa: %s" % version if step == Step.READY else "")
+	return "Wersja %s" % current() + ("\nDostępna nowa: %s" % version if step == Step.FOUND else "")
 
 
 static func current() -> String:
@@ -156,6 +165,12 @@ func _ready() -> void:
 	if OS.has_feature("editor") or "--bot" in args or "--no-update" in args or checked_version() != "" or FileAccess.file_exists(_exe().get_base_dir().path_join(OFF_FILE)):
 		step = Step.OFF
 		return
+	# Windows may have held a file of the last attempt for a moment too long.
+	_clean()
+	if FAILED in args:
+		step = Step.OFF
+		(func() -> void: failed.emit()).call_deferred()
+		return
 	for argument in args:
 		if argument.begins_with("--update-from=" + LOCAL):
 			_source = argument.trim_prefix("--update-from=")
@@ -173,14 +188,64 @@ func _folder() -> String:
 
 func _stop(why: String) -> void:
 	reason = why
-	step = Step.IDLE
+	var wanted := step in [Step.DOWNLOADING, Step.UNPACKING, Step.CHECKING]
+	# The player may try again.
+	step = Step.FOUND if wanted else Step.IDLE
 	set_process(false)
 	if _request:
 		_request.queue_free()
 		_request = null
 	print("Update: ", why)
-	if why != "up to date":
+	if wanted:
 		_clean()
+		failed.emit()
+	if AUTO in OS.get_cmdline_user_args():
+		get_tree().quit()
+
+
+## Starts the download that was announced.
+func accept() -> void:
+	if step != Step.FOUND:
+		failed.emit()
+		return
+	DirAccess.make_dir_recursive_absolute(_folder())
+	_clean()
+	step = Step.DOWNLOADING
+	_request = _new_request(3600.0, MAX_ZIP)
+	_request.download_chunk_size = 262144
+	_request.download_file = _folder().path_join("nowa.zip")
+	_request.request_completed.connect(_on_downloaded)
+	if _request.request(_url) != OK:
+		_stop("the download did not start")
+
+
+## The player changed their mind. The update stays available.
+func cancel() -> void:
+	if step not in [Step.DOWNLOADING, Step.UNPACKING, Step.CHECKING]:
+		return
+	_abort()
+	step = Step.FOUND
+	set_process(false)
+	_clean()
+	print("Update: cancelled")
+
+
+func _abort() -> void:
+	if _request:
+		_request.cancel_request()
+		_request.queue_free()
+		_request = null
+	if _thread:
+		_thread.wait_to_finish()
+		_thread = null
+	_end_check()
+
+
+## Between 0 and 1. The download is nearly all of the work.
+func progress() -> float:
+	if step == Step.DOWNLOADING and _request:
+		return 0.95 * _request.get_downloaded_bytes() / maxf(_request.get_body_size(), 1.0) if _request.get_body_size() > 0 else 0.0
+	return 0.95 if step in [Step.UNPACKING, Step.CHECKING] else (1.0 if step == Step.READY else 0.0)
 
 
 ## Removes what an unfinished update left behind, but not the previous version.
@@ -222,15 +287,12 @@ func _on_answer(result: int, code: int, _headers: PackedStringArray, body: Packe
 	_request = null
 	version = release.version
 	_digest = release.digest
-	DirAccess.make_dir_recursive_absolute(_folder())
-	_clean()
-	step = Step.DOWNLOADING
-	_request = _new_request(3600.0, MAX_ZIP)
-	_request.download_chunk_size = 262144
-	_request.download_file = _folder().path_join("nowa.zip")
-	_request.request_completed.connect(_on_downloaded)
-	if _request.request(release.url as String) != OK:
-		_stop("the download did not start")
+	_url = release.url
+	step = Step.FOUND
+	print("Update: %s is available" % version)
+	found.emit()
+	if AUTO in OS.get_cmdline_user_args():
+		accept()
 
 
 func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
@@ -262,8 +324,6 @@ func _process(delta: float) -> void:
 		if problem != "":
 			_stop(problem)
 			return
-		step = Step.WAITING
-	elif step == Step.WAITING and not hold:
 		_process_id = OS.create_process(_folder().path_join(EXE), ["--headless", "--", CHECK + version])
 		if _process_id <= 0:
 			_stop("the new version does not start")
@@ -281,6 +341,7 @@ func _process(delta: float) -> void:
 			step = Step.READY
 			set_process(false)
 			print("Update: %s is ready" % version)
+			ready_to_restart.emit()
 		elif _waited > CHECK_SECONDS:
 			_end_check()
 			_stop("the new version hangs")
@@ -294,12 +355,15 @@ func _end_check() -> void:
 
 
 func _exit_tree() -> void:
-	if _request:
-		_request.cancel_request()
-	if _thread:
-		_thread.wait_to_finish()
-	_end_check()
+	_abort()
 	if step == Step.READY:
-		print("Update: installed" if swap(_folder(), _exe()) else "Update: could not replace the files")
-	elif step != Step.OFF and step != Step.IDLE:
+		# Asked before the swap, because Windows may follow the renamed file.
+		var exe := _exe()
+		var done := swap(_folder(), exe)
+		print("Update: installed" if done else "Update: could not replace the files")
+		var args := OS.get_cmdline_user_args()
+		if not done:
+			args.append(FAILED)
+		OS.create_process(exe, PackedStringArray(["--"]) + args)
+	elif step in [Step.DOWNLOADING, Step.UNPACKING, Step.CHECKING]:
 		_clean()

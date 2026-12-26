@@ -9,7 +9,7 @@ Jak grać:
 
 Rozbij wszystkie klocki, a zobaczysz całe zdjęcie.
 Gra sama zapisuje postępy.
-Nowe wersje pobiera sama z internetu. Zdjęcia i postępy zostają.
+Gdy pojawi się nowa wersja, gra o tym powie: kliknij "Zaktualizuj". Zdjęcia i postępy zostają.
 
 Jeśli Windows pokaże niebieskie okno z ostrzeżeniem,
 kliknij "Więcej informacji", a potem "Uruchom mimo to".

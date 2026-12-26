@@ -105,6 +105,29 @@ func _run() -> void:
 	_main._on_chosen("vsync")
 	_main._on_chosen("settings_done")
 	_check(_main.state == 0, "settings return to the menu")
+	var updater: Updater = _main.updater
+	updater.version = "9.9.9"
+	updater.step = Updater.Step.FOUND
+	_main._on_chosen("settings")
+	updater.found.emit()
+	_check(_main.screens.kind() == "settings", "the update pop-up does not interrupt the settings")
+	_main._on_chosen("settings_done")
+	_check(_main.screens.kind() == "update", "the update pop-up waits for the menu")
+	_main._on_chosen("update_later")
+	_check(_main.screens.kind() == "update", "a click meant for the menu does not answer the pop-up")
+	_main._update_opened -= 1000
+	_main._on_chosen("update_later")
+	_check(_main.screens.kind() == "menu", "Later closes the pop-up")
+	_main._set_state(0)
+	_check(_main.screens.kind() == "menu", "the pop-up comes only once")
+	updater.step = Updater.Step.OFF
+	_main._open_update("update")
+	_main._update_opened -= 1000
+	_main._on_chosen("update_accept")
+	_check(_main.screens.kind() == "update_failed", "a failed update is explained")
+	_main._update_opened -= 1000
+	_main._on_chosen("update_later")
+	_check(_main.screens.kind() == "menu", "and leads back to the menu")
 	_main._on_chosen("play")
 	_main.sim.primary()
 	await _frames(3)

@@ -159,9 +159,11 @@ so they never touch the real Pictures folder or wallpaper.
 
 ## Automatic updates
 
-- `game/updater.gd` downloads in the background, checks the SHA-256 from GitHub, starts the new version hidden with
-  `--update-check=<version>` (it must exit with 42) and swaps the files when the game closes. Any problem leaves the old game as it is.
+- `game/updater.gd` asks GitHub at the start. A newer version opens a pop-up over the main menu ("Zaktualizuj" or "Później"), never
+  during a game. After a yes it downloads with a progress bar, checks the SHA-256, starts the new version hidden with
+  `--update-check=<version>` (it must exit with 42), closes, swaps the files and starts again. Any problem leaves the old game as it is.
+- Version 1.1.0 had no pop-up and updates silently when it closes.
 - It replaces only `Updater.FILES`, never photos, captions, `tuning.cfg` or saves. Keep the zip layout, the exit code and the check
   argument working for ever: old installed versions depend on them. Saves must stay readable by newer versions.
 - Off in the editor, with `--bot`, with `-- --no-update`, or with a file `bez_aktualizacji.txt` beside the .exe.
-- `tests/update_server.gd` plays GitHub: start the exported game with `-- --update-from=http://127.0.0.1:<port>/latest`.
+- `tests/update_server.gd` plays GitHub: start the exported game with `-- --update-from=http://127.0.0.1:<port>/latest --update-auto` (no clicks needed). "Update" in the F1 panel shows the pop-up.

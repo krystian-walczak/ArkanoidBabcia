@@ -30,6 +30,7 @@ var _hint := Label.new()
 var _message := Label.new()
 var _large := false
 var _status: Label
+var _progress: ProgressBar
 var _bar: PanelContainer
 
 
@@ -133,6 +134,44 @@ func open(kind: String, data: Dictionary = {}) -> void:
 			_card("Ojej!", 96, "Nic nie szkodzi, spróbujmy jeszcze raz.", [["Jeszcze raz", "retry"], ["Menu główne", "menu"]])
 		"reward":
 			_reward()
+		"update":
+			_card("Jest nowa wersja gry!", 84, "Wersja %s. Zdjęcia i postępy zostają." % data.get("version", ""),
+				[["Zaktualizuj", "update_accept"], ["Później", "update_later"]])
+		"update_running":
+			_update_running()
+		"update_failed":
+			_card("Nie udało się", 84, "Gra działa dalej jak dotąd.", [["Jeszcze raz", "update_accept"], ["Później", "update_later"]]
+				if data.get("version", "") != "" else [["Graj dalej", "update_later"]])
+
+
+func kind() -> String:
+	return _kind
+
+
+func _update_running() -> void:
+	var box := _card("Aktualizacja gry", 84, "", [])
+	_status = _label("", 52, TEXT)
+	box.add_child(_status)
+	_progress = ProgressBar.new()
+	_progress.show_percentage = false
+	_progress.max_value = 1.0
+	_progress.step = 0.0
+	_progress.custom_minimum_size = Vector2(_px(1000), _px(60))
+	_progress.add_theme_stylebox_override("background", _box(Color("20263c"), Color("4a5370"), 0))
+	_progress.add_theme_stylebox_override("fill", _box(Color("ffd23f"), Color("fff8e8"), 0))
+	box.add_child(_progress)
+	var note := _label("Potem gra uruchomi się sama.", 46, TEXT)
+	box.add_child(note)
+	var stop := _button("Anuluj", "update_later", false)
+	stop.size_flags_horizontal = SIZE_SHRINK_CENTER
+	box.add_child(stop)
+	set_progress(0.0)
+
+
+## Between 0 and 1.
+func set_progress(value: float) -> void:
+	_progress.value = value
+	_status.text = "Pobieranie: %d%%" % int(value * 100.0) if value < 0.95 else "Jeszcze chwilka..."
 
 
 func _card(title: String, title_size: int, message: String, buttons: Array) -> VBoxContainer:
