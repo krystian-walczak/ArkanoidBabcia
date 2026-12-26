@@ -41,6 +41,7 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
     & $godot --path . --script res://tests/photo_screens.gd -- C:/some/folder 1920x1080   # reward, Album, effects.png
     & $godot --path . --script res://tests/screenshots.gd -- C:/some/folder 1920x1080
     & $godot --path . --script res://tests/benchmark.gd                   # frame times, run it alone
+    & $godot --path . --script res://tests/profile.gd -- 22                  # where the frame time goes, run it alone
     & $godot --path .                                                      # play
     & $godot --editor --path .                                             # editor
     powershell -ExecutionPolicy Bypass -File tools\build_release.ps1 -GameMaster   # omit -GameMaster for the gift

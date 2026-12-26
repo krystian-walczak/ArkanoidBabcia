@@ -11,18 +11,29 @@ float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+// Points of the blur, spread evenly over a circle. The blurred mipmap does most of the work, so eight look the same as
+// 32 and cost a quarter. This shader is the largest cost of a frame: measure any change with tests/profile.gd.
+const vec2 POINTS[8] = {
+	vec2(0.2921, 0.0380),
+	vec2(-0.2771, 0.3305),
+	vec2(0.0910, -0.5189),
+	vec2(0.4446, 0.5629),
+	vec2(-0.6964, -0.0926),
+	vec2(0.7417, -0.4071),
+	vec2(-0.1918, 0.9085),
+	vec2(-0.4041, -0.8213)
+};
+
 vec3 blurred(vec2 uv, vec2 size, float lod) {
 	if (lod < 0.05) {
 		return textureLod(photo, uv, 0.0).rgb;
 	}
 	vec2 radius = exp2(lod) * 1.6 / size;
 	vec3 sum = vec3(0.0);
-	for (int i = 0; i < 32; i++) {
-		float f = (float(i) + 0.5) / 32.0;
-		float a = float(i) * 2.39996;
-		sum += textureLod(photo, uv + vec2(cos(a), sin(a)) * sqrt(f) * radius, lod).rgb;
+	for (int i = 0; i < 8; i++) {
+		sum += textureLod(photo, uv + POINTS[i] * radius, lod).rgb;
 	}
-	return sum / 32.0;
+	return sum / 8.0;
 }
 
 vec3 blocks(vec2 uv, vec2 size, float block) {
