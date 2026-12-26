@@ -45,6 +45,8 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
     & $godot --editor --path .                                             # editor
     powershell -ExecutionPolicy Bypass -File tools\build_release.ps1 -GameMaster   # omit -GameMaster for the gift
 
+`tools/make_zip.ps1 -Version 1.0.0` after a gift build packs `release/ArkanoidBabcia-1.0.0.zip` for a GitHub release, always without photos.
+
 Level overview: `--script res://tools/contact_sheet.gd -- C:/full/path/docs/levels.png` (needs a window). Add a first level
 number, such as 31, to see generated ones.
 Chains of every level: `--headless --script res://tools/chain_report.gd`; its table is in `docs/LEVELS.md`. The rules for
