@@ -159,6 +159,13 @@ extends Resource
 @export_range(0, 1, 0.01) var clarity_at_last_brick: float = 0.85
 @export_range(0.5, 12, 0.5) var reveal_smoothing: float = 3.0
 
+@export_group("Simple graphics")
+## A game slower than this for a few seconds switches to simple graphics by itself.
+@export_range(20, 100, 1) var slow_frame_ms: float = 36.0
+@export_range(1, 10, 0.5) var slow_frame_time: float = 3.0
+## How often a second the hidden photo is drawn again while it changes.
+@export_range(2, 60, 1) var simple_photo_rate: float = 15.0
+
 @export_group("Effects")
 @export_range(0, 4, 0.5) var shake_pixels: float = 1.0
 ## Dots behind the ball. 0 turns the trail off.

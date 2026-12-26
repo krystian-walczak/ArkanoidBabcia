@@ -197,16 +197,17 @@ func _settings() -> void:
 	save.vsync = false
 	save.voice = false
 	save.fullscreen = false
+	save.graphics = "simple"
 	_check(save.save_game(), "settings are written")
 	var again := SaveGame.new()
 	again.path = path
-	_check(again.load_game() and again.volume == 2 and not again.vsync and not again.voice and not again.fullscreen, "settings are read back")
+	_check(again.load_game() and again.volume == 2 and not again.vsync and not again.voice and not again.fullscreen and again.graphics == "simple", "settings are read back")
 	FileAccess.open(path, FileAccess.WRITE).store_string('{"difficulty":1,"level":4,"unlocked":4,"score":90}')
 	again = SaveGame.new()
 	again.path = path
-	_check(again.load_game() and again.level == 4 and again.volume == 5 and again.vsync and again.voice and again.fullscreen, "older saves still work")
-	FileAccess.open(path, FileAccess.WRITE).store_string('{"difficulty":1,"level":4,"unlocked":4,"score":90,"volume":"x","vsync":7,"fullscreen":[]}')
-	_check(again.load_game() and again.level == 4 and again.volume == 5 and again.vsync, "damaged settings do not lose the progress")
+	_check(again.load_game() and again.level == 4 and again.volume == 5 and again.vsync and again.voice and again.fullscreen and again.graphics == "auto", "older saves still work")
+	FileAccess.open(path, FileAccess.WRITE).store_string('{"difficulty":1,"level":4,"unlocked":4,"score":90,"volume":"x","vsync":7,"fullscreen":[],"graphics":3}')
+	_check(again.load_game() and again.level == 4 and again.volume == 5 and again.vsync and again.graphics == "auto", "damaged settings do not lose the progress")
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(path + ".bak")
 

@@ -15,6 +15,8 @@ var run_while_open := false
 var bot := false
 var endless_lives := false
 var vsync := true
+var simple := false
+var _simple_box: Button
 ## -1 follows the real progress.
 var clarity_preview := -1.0
 
@@ -59,6 +61,14 @@ func _box(color: Color, s: float) -> StyleBoxFlat:
 	box.bg_color = color
 	box.set_content_margin_all(8 * s)
 	return box
+
+
+## The game switched by itself or in the settings.
+func set_simple(on: bool) -> void:
+	simple = on
+	if _simple_box:
+		_simple_box.set_pressed_no_signal(on)
+		_simple_box.text = "Simple graphics: %s" % ("ON" if on else "OFF")
 
 
 func set_status(text: String) -> void:
@@ -141,6 +151,9 @@ func _build() -> void:
 	_check(options, "V-Sync", true, func(on: bool) -> void:
 		vsync = on
 		command.emit("vsync"))
+	_simple_box = _check(options, "Simple graphics", false, func(on: bool) -> void:
+		simple = on
+		command.emit("graphics"))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL

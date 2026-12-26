@@ -19,6 +19,7 @@ func _run() -> void:
 	_main.pause_on_focus_loss = false
 	_main.show_intros = false
 	_main.save.path = "user://test_%d.json" % OS.get_process_id()
+	_main.save.graphics = "simple" if OS.get_environment("GRAPHICS") == "simple" else "full"
 	root.add_child(_main)
 	root.position = Vector2i.ZERO
 	root.size = Vector2i(int(args[1].get_slice("x", 0)), int(args[1].get_slice("x", 1)))

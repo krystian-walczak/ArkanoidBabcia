@@ -19,6 +19,7 @@ func _run() -> void:
 	main.pause_on_focus_loss = false
 	main.show_intros = false
 	main.save.path = "user://photo_screens_%d.json" % OS.get_process_id()
+	main.save.graphics = "simple" if OS.get_environment("GRAPHICS") == "simple" else "full"
 	main.pictures_folder = _out.path_join("saved")
 	root.add_child(main)
 	root.position = Vector2i.ZERO

@@ -36,6 +36,9 @@ Decisions:
   The endless mode starts at the speed of level 1. After level 30 the reward screen leads to it. Points are shared.
 - Speed: the hidden photo was 70% of a frame. Its blur now reads 8 points instead of 32, which looks the same: 3.5 ms to 1.9 ms
   a frame on the development PC. Simulation (0.02 ms) and blocks (0.1 ms) are not worth optimizing.
+- Simple graphics, after the first start on grandma's laptop (no working graphics driver, very slow): the photo is drawn small, only when
+  it changes, and merged with the blocks. Drawn by the processor alone at 1080p: 98 ms a frame before, 17-19 ms now, chain
+  reactions 22 ms (cloud machine, 4 cores). Menus and reward photo stay in full resolution, about 32 ms. Not yet measured on the laptop.
 - Balance 2, after "too easy": 20-60% more hits for each level (more blocks, plated edges, concrete 4, gold 3), drop chance 0.16 to 0.12.
   Checked with three simulated players (`tests/players.gd`). Levels 22, 23 and 28 were softened, fun comes before balance.
 - Family jokes, asked for by the user, as good power-ups with weight 2 from level 1: ebony weather (only visual), three huge picture

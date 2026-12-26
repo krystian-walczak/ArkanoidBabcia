@@ -6,6 +6,8 @@ enum State { MENU, PLAYING, PAUSED, LOST, WINNING, REWARD, ALBUM, INTRO, BLOCKS,
 const GAME_SIZE := Vector2(640, 360)
 const MAX_FRAME := 0.05
 const REWARD_DELAY := 1.8
+## Simple graphics: from this clarity on the winning photo is shown sharp.
+const SHARP_FROM := 0.97
 const SHIPPED_TUNING := "res://data/tuning.cfg"
 const LEVEL_DIR := "res://data/levels/"
 const TEST_LEVEL := "res://data/test_level.txt"
@@ -15,6 +17,9 @@ const UPDATE_CLICK_DELAY := 600
 ## The same for the screen after the last life.
 const NAME_CLICK_DELAY := 600
 const PRAISE: Array[String] = ["Brawo, Babciu!", "Wspaniale, Babciu!", "Cudownie, Babciu!", "Pięknie, Babciu!"]
+const GRAPHICS_NAMES: Dictionary[String, String] = {"auto": "automatyczna", "full": "pełna", "simple": "prosta"}
+## Graphics "cards" that are really the processor. Windows uses the first one when the driver is missing.
+const SOFTWARE_ADAPTERS: Array[String] = ["microsoft basic render", "llvmpipe", "softpipe", "swiftshader"]
 const DIFFICULTIES: Array[String] = ["Łatwy", "Normalny", "Trudny"]
 
 var tuning := Tuning.new()
@@ -65,6 +70,19 @@ var _game_picture := TextureRect.new()
 var _weather_picture := TextureRect.new()
 var _weather_viewport := SubViewport.new()
 var _border := Control.new()
+var _blend := CanvasItemMaterial.new()
+## Simple graphics: the photo is drawn small, only when it changes, and goes below the blocks in the same 640x360 picture.
+## So the screen is filled once, without mixing, instead of twice plus a blur of every pixel.
+var simple := false
+var _game_viewport := SubViewport.new()
+var _back: CanvasLayer
+var _small_photo := TextureRect.new()
+var _small_viewport := SubViewport.new()
+var _small_picture := TextureRect.new()
+var _small_texts := Node2D.new()
+var _small_drawn := Vector2(-1, -1)
+var _small_wait := 0.0
+var _slow_time := 0.0
 var _gm_tag := Label.new()
 ## For the developer texts. The game has its own font, see _pixel_font().
 var _font := FontVariation.new()
@@ -193,15 +211,26 @@ func _load_saved_tuning() -> void:
 
 
 func _build_scene() -> void:
-	var viewport := SubViewport.new()
+	var viewport := _game_viewport
 	viewport.size = Vector2i(GAME_SIZE)
 	viewport.transparent_bg = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_small_viewport.size = Vector2i(GAME_SIZE)
+	_small_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_small_photo.material = _photo_material
+	_small_photo.texture = PlaceholderTexture2D.new()
+	_small_photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_small_viewport.add_child(_small_photo)
+	add_child(_small_viewport)
+	_small_picture.texture = _small_viewport.get_texture()
+	viewport.add_child(_small_picture)
+	viewport.add_child(_small_texts)
 	viewport.add_child(view)
 	viewport.add_child(sandbox)
 	add_child(viewport)
 
 	var back := _layer(-1)
+	_back = back
 	_photo_material.shader = load("res://photos/reveal.gdshader")
 	_photo.material = _photo_material
 	# Never put the photo itself here: the filter of this node would replace the one in the
@@ -228,10 +257,9 @@ func _build_scene() -> void:
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# The viewport already multiplied its colours by their alpha. Doing it again would darken
 	# everything see-through.
-	var blend := CanvasItemMaterial.new()
-	blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
-	_game_picture.material = blend
-	_weather_picture.material = blend
+	_blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	_game_picture.material = _blend
+	_weather_picture.material = _blend
 	middle.add_child(_game_picture)
 	_border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -242,6 +270,7 @@ func _build_scene() -> void:
 	var front := _layer(1)
 	front.add_child(screens)
 	screens.move_texts_to(back)
+	_set_simple(_wants_simple())
 	screens.chosen.connect(_on_chosen)
 	screens.photo_chosen.connect(_on_photo_chosen)
 	sfx.tuning = tuning
@@ -256,6 +285,62 @@ func _build_scene() -> void:
 	gm.setup(tuning)
 	gm.command.connect(_on_gm_command)
 	top.add_child(gm)
+
+
+func _wants_simple() -> bool:
+	if save.graphics != "auto":
+		return save.graphics == "simple"
+	var adapter := RenderingServer.get_video_adapter_name().to_lower()
+	return SOFTWARE_ADAPTERS.any(func(name: String) -> bool: return adapter.contains(name))
+
+
+func _set_simple(on: bool) -> void:
+	_slow_time = 0.0
+	gm.set_simple(on)
+	if on == simple:
+		return
+	simple = on
+	_small_picture.visible = on
+	_game_viewport.transparent_bg = not on
+	if on:
+		var opaque := ShaderMaterial.new()
+		opaque.shader = load("res://game/opaque.gdshader")
+		_game_picture.material = opaque
+		_weather_picture.reparent(_game_viewport, false)
+		_game_viewport.move_child(_weather_picture, _small_picture.get_index() + 1)
+	else:
+		_game_picture.material = _blend
+		_weather_picture.reparent(_back, false)
+		_back.move_child(_weather_picture, _photo.get_index() + 1)
+	screens.move_texts_to(_small_texts if on else _back)
+	_layout()
+
+
+## The safety net of "auto": also a real graphics chip can be too slow.
+func _watch_speed(delta: float) -> void:
+	if simple or save.graphics != "auto" or state != State.PLAYING or gm.visible:
+		_slow_time = 0.0
+		return
+	_slow_time = _slow_time + delta if delta * 1000.0 > tuning.slow_frame_ms else maxf(_slow_time - delta * 3.0, 0.0)
+	if _slow_time >= tuning.slow_frame_time:
+		_set_simple(true)
+
+
+## Draws the small photo again if it looks different now.
+func _update_small_photo(delta: float) -> void:
+	_small_wait -= delta
+	var now := Vector2(_photo_material.get_shader_parameter("clarity"), _brightness)
+	var change := (now - _small_drawn).abs()
+	if _small_wait > 0.0 or maxf(change.x, change.y) < 0.002:
+		return
+	_small_drawn = now
+	_small_wait = 1.0 / tuning.simple_photo_rate
+	_small_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _refresh_small_photo() -> void:
+	_small_drawn = Vector2(-1, -1)
+	_small_wait = 0.0
 
 
 func _layer(index: int) -> CanvasLayer:
@@ -275,6 +360,7 @@ func _show_photo(id: int, effect: int) -> void:
 	_photo_ready = false
 	_effect = effect
 	_photo_material.set_shader_parameter("effect", effect)
+	_refresh_small_photo()
 	library.request(id, _screen_size())
 	_take_photo()
 
@@ -287,6 +373,7 @@ func _take_photo() -> void:
 	if texture:
 		_photo_ready = true
 		_photo_material.set_shader_parameter("photo", texture)
+		_refresh_small_photo()
 
 
 func _preload_next() -> void:
@@ -310,8 +397,14 @@ func _layout() -> void:
 	_game_rect = Rect2(((window - GAME_SIZE * factor) * 0.5).floor(), GAME_SIZE * factor)
 	_game_picture.position = _game_rect.position
 	_game_picture.size = _game_rect.size
-	_weather_picture.position = _game_rect.position
-	_weather_picture.size = _game_rect.size
+	_weather_picture.position = Vector2.ZERO if simple else _game_rect.position
+	_weather_picture.size = GAME_SIZE if simple else _game_rect.size
+	# The same part of the photo as in the full picture.
+	_small_photo.position = -_game_rect.position / factor
+	_small_photo.size = window / factor
+	_small_texts.scale = Vector2.ONE / factor
+	_small_texts.position = -_game_rect.position / factor
+	_refresh_small_photo()
 	_place_photo()
 	_gm_tag.add_theme_font_override("font", _font)
 	_gm_tag.add_theme_font_size_override("font_size", maxi(12, roundi(22 * window.y / 1080.0)))
@@ -610,6 +703,7 @@ func _apply_settings() -> void:
 
 func _open_settings() -> void:
 	screens.open("settings", {"volume": save.volume, "vsync": save.vsync, "fullscreen": save.fullscreen, "voice": save.voice,
+		"graphics": GRAPHICS_NAMES[save.graphics],
 		# Another difficulty restarts the level, so it cannot be changed during a pause.
 		"difficulty": DIFFICULTIES[save.difficulty] if _settings_from == State.MENU else "",
 		"version": updater.describe()})
@@ -634,6 +728,7 @@ func _process(delta: float) -> void:
 			_open_album()
 	_finish_saving()
 	_update_photo(minf(delta, MAX_FRAME))
+	_watch_speed(delta)
 	_update_hud()
 	if screens.kind() == "update_running":
 		screens.set_progress(updater.progress())
@@ -660,7 +755,7 @@ func _play(dt: float) -> void:
 
 func _update_weather(dt: float) -> void:
 	weather.animate(dt, sim.effects.has("ebony"))
-	var on := weather.strength > 0.0 and _game_picture.visible
+	var on := weather.strength > 0.0 and view.visible
 	_weather_picture.visible = on
 	_weather_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 
@@ -786,8 +881,19 @@ func _update_photo(dt: float) -> void:
 	_place_photo()
 	_photo_material.set_shader_parameter("clarity", _clarity if gm.clarity_preview < 0.0 else gm.clarity_preview)
 	_photo_material.set_shader_parameter("brightness", _brightness)
-	_game_picture.visible = not won
-	_border.visible = not won
+	view.visible = not won
+	# With simple graphics the winning photo clears in the small picture, and the sharp one takes over at the end.
+	var game_on := not won or (simple and state == State.WINNING and _clarity < SHARP_FROM)
+	if simple and won and not game_on:
+		_photo_material.set_shader_parameter("clarity", 1.0)
+	_game_picture.visible = game_on
+	_game_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if game_on else SubViewport.UPDATE_DISABLED
+	_border.visible = game_on
+	_photo.visible = _photo_ready and not (simple and game_on)
+	if simple:
+		_small_picture.visible = _photo_ready
+		if game_on:
+			_update_small_photo(dt)
 	_gm_tag.visible = gm_enabled and not won
 
 
@@ -918,6 +1024,11 @@ func _on_chosen(action: String) -> void:
 			save.vsync = not save.vsync
 			gm.vsync = save.vsync
 			_on_gm_command("vsync")
+			save.save_game()
+			_open_settings()
+		"graphics":
+			save.graphics = SaveGame.GRAPHICS[(SaveGame.GRAPHICS.find(save.graphics) + 1) % SaveGame.GRAPHICS.size()]
+			_set_simple(_wants_simple())
 			save.save_game()
 			_open_settings()
 		"easy", "normal", "hard":
@@ -1095,6 +1206,9 @@ func _on_gm_command(id: String) -> void:
 			_set_state(State.PLAYING)
 		"vsync":
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if gm.vsync else DisplayServer.VSYNC_DISABLED)
+		"graphics":
+			# Not saved, like the other choices of this panel.
+			_set_simple(gm.simple)
 		"voice":
 			var line: String = VoiceLines.TEXT.keys()[_voice_test % VoiceLines.TEXT.size()]
 			_voice_test += 1

@@ -95,7 +95,7 @@ func set_message(text: String, good: bool, large: bool = false) -> void:
 
 
 ## Puts the hint and message on a layer behind the game, so they never cover the ball.
-func move_texts_to(layer: CanvasLayer) -> void:
+func move_texts_to(layer: Node) -> void:
 	for label: Label in [_hint, _message]:
 		label.reparent(layer, false)
 
@@ -234,8 +234,15 @@ func _settings() -> void:
 		var difficulty := _button("Poziom trudności: %s" % _data.difficulty, "difficulty", false)
 		difficulty.size_flags_horizontal = SIZE_SHRINK_CENTER
 		box.add_child(difficulty)
-	for line: Array in [["Głos robota: %s" % ("tak" if _data.get("voice", true) else "nie"), "voice"], ["Pełny ekran: %s" % ("tak" if _data.get("fullscreen", true) else "nie"), "fullscreen"],
-			["Płynny obraz (V-Sync): %s" % ("tak" if _data.get("vsync", true) else "nie"), "vsync"], ["Gotowe", "settings_done"]]:
+	# Side by side, so that everything fits on the screen, also with "Tłusty wydruk".
+	var pair := HBoxContainer.new()
+	pair.alignment = BoxContainer.ALIGNMENT_CENTER
+	pair.add_theme_constant_override("separation", _px(20))
+	box.add_child(pair)
+	pair.add_child(_bar_button("Głos robota: %s" % ("tak" if _data.get("voice", true) else "nie"), "voice", 560, 52))
+	pair.add_child(_bar_button("Pełny ekran: %s" % ("tak" if _data.get("fullscreen", true) else "nie"), "fullscreen", 560, 52))
+	for line: Array in [["Płynny obraz (V-Sync): %s" % ("tak" if _data.get("vsync", true) else "nie"), "vsync"],
+			["Grafika: %s" % _data.get("graphics", ""), "graphics"], ["Gotowe", "settings_done"]]:
 		var b := _button(line[0], line[1], line[1] == "settings_done")
 		b.size_flags_horizontal = SIZE_SHRINK_CENTER
 		box.add_child(b)

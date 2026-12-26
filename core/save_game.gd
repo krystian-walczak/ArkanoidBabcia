@@ -4,6 +4,8 @@ extends RefCounted
 ## backup, so a power cut can never destroy the progress.
 
 const MAX_VOLUME := 5
+## "auto" picks simple graphics on computers that draw slowly.
+const GRAPHICS: Array[String] = ["auto", "full", "simple"]
 
 var path := "user://save.json"
 var difficulty := 0
@@ -24,6 +26,7 @@ var volume := MAX_VOLUME
 var vsync := true
 var fullscreen := true
 var voice := true
+var graphics := GRAPHICS[0]
 ## Block materials the player has already been shown.
 var known: Array[String] = []
 
@@ -44,7 +47,7 @@ func save_game() -> bool:
 	if file == null:
 		return false
 	file.store_string(JSON.stringify({"version": 1, "difficulty": difficulty, "level": level,
-		"unlocked": unlocked, "endless": endless, "runs": saved_runs, "boards": saved_boards, "player_name": player_name, "score": score, "volume": volume, "vsync": vsync, "fullscreen": fullscreen, "voice": voice, "known": known}, "\t"))
+		"unlocked": unlocked, "endless": endless, "runs": saved_runs, "boards": saved_boards, "player_name": player_name, "score": score, "volume": volume, "vsync": vsync, "fullscreen": fullscreen, "voice": voice, "graphics": graphics, "known": known}, "\t"))
 	file.close()
 	if file.get_error() != OK:
 		return false
@@ -137,6 +140,8 @@ func _read(file: String) -> bool:
 	vsync = _flag(data.get("vsync"))
 	fullscreen = _flag(data.get("fullscreen"))
 	voice = _flag(data.get("voice"))
+	var look: Variant = data.get("graphics")
+	graphics = look if look is String and look in GRAPHICS else GRAPHICS[0]
 	known.clear()
 	var blocks: Variant = data.get("known")
 	if blocks is Array:

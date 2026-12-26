@@ -95,6 +95,16 @@ Godot can print errors and still exit with 0, so check output for `SCRIPT ERROR`
 Layers, back to front: native-resolution photo, 640x360 gameplay SubViewport at integer
 scale with nearest filtering, native-resolution UI.
 
+## Simple graphics
+
+- Grandma's laptop drew without a graphics driver ("Microsoft Basic Render Driver"), so the processor fills every pixel.
+  `main.simple` draws the hidden photo at 640x360, only when it changes, inside the game viewport, which is then copied to the screen once.
+- "Grafika" in the settings: automatic, full, simple (`save.graphics`). Automatic uses the adapter name (`SOFTWARE_ADAPTERS`) and
+  switches after `slow_frame_time` seconds of slow frames. "Simple graphics" in the F1 panel switches it for a test.
+- Picture and speed tests use the full look, or the simple one with the environment variable `GRAPHICS=simple`. Check both after a change.
+- A Linux machine without a graphics chip (`xvfb-run`, llvmpipe) is a good stand-in for that laptop. Never fill the whole screen
+  more often than needed: there a full-screen layer costs 5-10 ms and the full blur 70 ms.
+
 ## Game Master mode
 
 Developer panel (F1) with live sliders, bot, and shortcuts F2-F8. Always on when run from Godot.
