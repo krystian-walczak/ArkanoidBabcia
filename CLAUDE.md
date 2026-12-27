@@ -166,6 +166,8 @@ so they never touch the real Pictures folder or wallpaper.
 - A new voice line goes to `VoiceLines.NOT_RECORDED` until `tools/make_voices.gd` has made its file.
 - `Main.game_factor`: whole scales if they fill 90% of the possible size, otherwise a fraction with `game/picture.gdshaderinc`.
   `_dress_picture` picks the plain, faster material whenever it is enough.
+- `wide` and `narrow` are not timed effects: they change `GameSim.paddle_steps` until the end of the level. `paddle_width()` has the limits.
+- `PowerUps.SURPRISE` is in neither list and not in `all()`. `GameSim.apply` turns it into another one. Colours of good and bad: `Art.GOOD`, `Art.BAD`.
 - `PowerUps.GROUPS`: only one effect of a group is active. `tests/joke_screens.gd -- C:/folder 1920x1080` takes pictures of them.
 
 ## Paddle bounce

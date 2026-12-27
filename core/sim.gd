@@ -26,6 +26,7 @@ const MAX_ANGLE_LIMIT := 72.0
 const GROUP_COLUMNS := 8
 ## Bigger blocks fill the group sooner. This always leaves enough free places.
 const MAX_GROUP_CELLS := 56
+const MAX_PADDLE_STEPS := 50
 
 
 class Ball:
@@ -83,6 +84,8 @@ var wall_right := RIGHT
 var shrunk := 0
 ## Seconds left for each active timed effect.
 var effects: Dictionary[String, float] = {}
+## Longer (above 0) or shorter (below 0) paddle. It stays until the end of the level, also after a lost ball.
+var paddle_steps := 0
 var has_floor := false
 ## Destructible bricks at the start and now.
 var total_bricks := 0
@@ -140,6 +143,7 @@ func start(p_level: Level, p_tuning: Tuning, p_difficulty: int, rng_seed: int = 
 	capsules.clear()
 	shots.clear()
 	effects.clear()
+	paddle_steps = 0
 	has_floor = false
 	pending_slide = 0.0
 	_laser_wait = 0.0
@@ -205,12 +209,24 @@ static func cells_of(cell: Vector2i, size: Vector2i) -> Array[Vector2i]:
 
 
 func paddle_width() -> float:
-	var factor := 1.0
-	if effects.has("wide"):
-		factor = tuning.wide_factor
-	elif effects.has("narrow"):
-		factor = tuning.narrow_factor
-	return tuning.paddle_width(difficulty) * lerpf(1.0, tuning.endless_paddle_factor, heat) * clampf(factor, tuning.min_width_factor, tuning.max_width_factor)
+	var base := tuning.paddle_width(difficulty) * lerpf(1.0, tuning.endless_paddle_factor, heat)
+	var factor := 1.0 + paddle_steps * (tuning.wide_step if paddle_steps > 0 else tuning.narrow_step)
+	var width := base * clampf(factor, tuning.min_width_factor, tuning.max_width_factor)
+	return minf(maxf(width, minf(base, tuning.min_paddle_pixels)), (wall_right - wall_left) * tuning.max_paddle_share)
+
+
+## Makes the paddle longer (1) or shorter (-1). Returns false if it is already at its limit. Steps that a limit hides
+## are skipped, so every capsule that can change something does it at once.
+func _resize_paddle(way: int) -> bool:
+	var steps := paddle_steps
+	var before := paddle_width()
+	for i in MAX_PADDLE_STEPS:
+		paddle_steps += way
+		if not is_equal_approx(paddle_width(), before):
+			_keep_paddle_inside()
+			return true
+	paddle_steps = steps
+	return false
 
 
 ## Without a ball: the speed of a ball that no block has changed.
@@ -385,9 +401,16 @@ func win() -> void:
 		_emit(Ev.WON, Vector2(320, 180))
 
 
+## A caught capsule. The event names what a question mark has turned into.
 func apply(id: String) -> void:
-	events.append({"type": Ev.CAUGHT, "pos": Vector2(paddle_x, PADDLE_Y), "id": id})
+	if id == PowerUps.SURPRISE:
+		id = PowerUps.pick(_rng, _rng.randf() < tuning.surprise_bad_share)
+	var caught := {"type": Ev.CAUGHT, "pos": Vector2(paddle_x, PADDLE_Y), "id": id, "limit": false}
+	events.append(caught)
 	match id:
+		"wide", "narrow":
+			caught.limit = not _resize_paddle(PowerUps.PADDLE_STEPS[id])
+			return
 		"multi":
 			_split_balls()
 			return
@@ -476,6 +499,9 @@ func remove(cell: Vector2i, chain: Reactions.Chain) -> void:
 	var bad_share := tuning.bad_share(difficulty, level_index) + tuning.endless_more_bad * heat
 	if promised != "":
 		bad_share = tuning.gift_bad_share if promised == "any" else 0.0
+	elif _rng.randf() < tuning.surprise_share:
+		drop(PowerUps.SURPRISE, pos)
+		return
 	drop(PowerUps.pick(_rng, _rng.randf() < bad_share), pos)
 
 
@@ -525,6 +551,9 @@ func _tick_effects(dt: float) -> void:
 			_emit(Ev.WARNING, Vector2(paddle_x, PADDLE_Y))
 		if effects[id] <= 0.0:
 			effects.erase(id)
+			# A ball that was small is larger again.
+			for b in balls:
+				_keep_inside(b)
 			if id == "slippery":
 				pending_slide = 0.0
 

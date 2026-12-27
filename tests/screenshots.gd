@@ -80,6 +80,7 @@ func _run() -> void:
 		for id in PowerUps.all():
 			main.sim.drop(id, Vector2(x, 235 if PowerUps.GOOD.has(id) else 260))
 			x += 34.0
+		main.sim.drop(PowerUps.SURPRISE, Vector2(600, 285))
 		await _shot(tag + "_3powerups")
 		main.sim.capsules.clear()
 		for id: String in ["reversed", "fast", "small", "small", "fewer"]:

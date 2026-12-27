@@ -45,6 +45,9 @@ Decisions:
   balls (radius 17, 15 s) and fat print. The face is invented, the window and folder are our own drawings inspired by the old icons.
 - After the first test on a real AYN Thor: the game fills nearly square screens (its second screen, 1240x1080, showed 640x360 before)
   and menus are up to 25% larger there. Nine new bad power-ups. The share of bad capsules is unchanged. Ebony became mahogany.
+- After the second Android test: bad capsules from level 1 on (75% of their share there) and more often, the new ones most of all. Drop chance
+  0.12 to 0.15, so good ones stay about as frequent. A golden question mark turns into anything, half good, half bad. Everything bad is violet
+  instead of red. Wide and narrow last until the end of the level, in steps. Simulated players win as many levels as before.
 - Robot voice: eSpeak NG 1.52.0 (GPLv3, which does not cover its output), only on the development PC. The WAV files are
   in the repo. Light ring modulation, echo and coarse steps. Other sounds are 6 dB quieter during speech.
   "Wielka reakcja!" is said once, at the tenth reaction. The voice follows the main volume.
@@ -85,19 +88,22 @@ cursor. Tune at milestone 2; fall back to a confined hidden cursor if it feels w
 | Ball speed, px/s | 170 | 210 | 250 |
 | Paddle width, px | 88 | 72 | 60 |
 | Lives | 5 | 4 | 3 |
-| Negative share of drops | 15% | 30% | 40% |
+| Negative share of drops | 30% | 40% | 50% |
 
 ## Power-up rules
 
 - Catching the same effect again restarts its timer; it does not get stronger.
-- Opposites cancel to normal: wide/narrow, slow/fast, big/small.
+- Opposites cancel to normal: slow/fast, big/small.
+- Paddle length: each capsule is one step, +25% or -20% of the normal width, until the end of the level, also after a lost ball.
+  Limits: 0.6-1.75x, at least 36 px, at most 35% of the arena of the moment. At the limit the game says so.
+- 15% of random drops are question marks. Caught, they turn into any power-up, half of them bad.
 - Reversed and slippery replace each other; the newer one wins.
 - Sticky, laser and piercing can be active together. A click releases a held ball before firing.
 - Safety floor saves one ball, then disappears.
 - Timed effects last 15 s; reversed controls 7 s with a warning in the last 1.5 s.
-- Ball speed stays within 0.7-1.4x and paddle width within 0.6-1.6x of the difficulty's base.
-- Losing the last ball in play clears negative effects. A new level clears everything.
-- Later levels: ball speed grows 0.6% per level up to level 30; bad capsules start at none on level 1
+- Ball speed stays within 0.7-1.4x of the difficulty's base.
+- Losing the last ball in play clears negative effects except a short paddle. A new level clears everything.
+- Later levels: ball speed grows 0.6% per level up to level 30; bad capsules start at 75% of their share on level 1
   and reach their full share on level 12.
 - Reward screen: the photo is full screen first, then shrinks to make room for the bar, so nothing covers it.
 - Wallpaper: `tapeta.exe` (tools/tapeta.cs, compiled by the release script) sets a PNG made for the primary
@@ -109,7 +115,7 @@ cursor. Tune at milestone 2; fall back to a confined hidden cursor if it feels w
 - Timers stand still while the ball waits on the paddle after a lost life.
 - With at most 6 bricks left and 12 s without a hit: first a laser capsule drops, next time a brick breaks.
 - Capsule labels are drawn behind the ball and the capsules.
-- Good capsules are round with a light rim; bad ones are angular with a dark spiked rim.
+- Good capsules are round with a light rim; bad ones are angular with a dark spiked rim. Green, violet, and a golden box for a surprise.
 
 ## Reveal
 

@@ -118,7 +118,7 @@ func set_message(text: String, good: bool, large: bool = false) -> void:
 		_large = large
 		_message.add_theme_font_size_override("font_size", _fs(96 if large else 64))
 	_message.text = text
-	_message.modulate = Color("b8ffd0") if good else Color("ffc070")
+	_message.modulate = Art.GOOD_LIGHT if good else Art.BAD_LIGHT
 
 
 ## Puts the hint and message on a layer behind the game, so they never cover the ball.

@@ -3,8 +3,17 @@ extends RefCounted
 ## Draws the pixel art in code: bevelled, dithered 16-bit style sprites.
 
 const OUTLINE := Color("0a0a18")
+## Everything good is green, everything bad violet and a surprise golden: capsules, timers, texts and sparks.
+const GOOD := Color("1f9d55")
+const BAD := Color("7a28c8")
+const SURPRISE := Color("f0b020")
+const GOOD_LIGHT := Color("b8ffd0")
+const BAD_LIGHT := Color("e0b0ff")
+const GOOD_SPARK := Color("8cf0a8")
+const BAD_SPARK := Color("c070ff")
 ## 9x9 capsule icons.
 const ICONS: Dictionary[String, Array] = {
+	"surprise": ["..#####..", ".##...##.", ".##...##.", ".....##..", "....##...", "....##...", ".........", "....##...", "....##..."],
 	"wide": [".........", "..#...#..", ".##...##.", "#########", "#########", ".##...##.", "..#...#..", ".........", "........."],
 	"narrow": [".........", ".#.....#.", ".##...##.", "####.####", "####.####", ".##...##.", ".#.....#.", ".........", "........."],
 	"multi": ["...##....", "..####...", "..####...", "...##....", ".........", ".##...##.", "####.####", "####.####", ".##...##."],
@@ -75,19 +84,22 @@ const FACE_COLORS: Dictionary[String, String] = {"k": "150c0a", "h": "2a1a14", "
 	"b": "3a241a", "B": "6e4632", "w": "ffffff", "e": "4a2810", "m": "b04848", "t": "ffffff"}
 
 
-## Good capsules are round with a light rim, bad ones are angular with a spiked dark rim.
+## Good capsules are round with a light rim, bad ones are angular with a spiked dark rim, a surprise is a box.
 static func capsule(id: String) -> ImageTexture:
 	var good := PowerUps.GOOD.has(id)
+	var surprise := id == PowerUps.SURPRISE
 	var w := int(GameSim.CAPSULE.x)
 	var h := int(GameSim.CAPSULE.y)
-	var fill := Color("1f9d55") if good else Color("a01838")
+	var fill := color_of(id)
 	var img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
 	for y in h:
 		for x in w:
 			var edge := mini(x, w - 1 - x)
 			var from_middle := absf(y - (h - 1) * 0.5)
 			var inset: float
-			if good:
+			if surprise:
+				inset = 4.0
+			elif good:
 				inset = 7.0 - sqrt(maxf(49.0 - from_middle * from_middle, 0.0))
 			else:
 				inset = from_middle * 1.4
@@ -98,26 +110,32 @@ static func capsule(id: String) -> ImageTexture:
 			if depth < 1.0:
 				c = OUTLINE
 			elif depth < 2.0:
-				c = Color("d8ffe4") if good else (Color("ffb030") if x % 4 < 2 else OUTLINE)
+				c = Color("fff8d0") if surprise else Color("d8ffe4") if good else (Color("ffb030") if x % 4 < 2 else OUTLINE)
 			img.set_pixel(x, y, c)
-	_stamp(img, id, Vector2i((w - 9) / 2, (h - 9) / 2 + 1))
+	_stamp(img, id, Vector2i((w - 9) / 2, (h - 9) / 2 + 1), OUTLINE if surprise else Color.WHITE)
 	return ImageTexture.create_from_image(img)
+
+
+static func color_of(id: String) -> Color:
+	if id == PowerUps.SURPRISE:
+		return SURPRISE
+	return GOOD if PowerUps.GOOD.has(id) else BAD
 
 
 ## Small icon for the timer list in the HUD.
 static func badge(id: String) -> ImageTexture:
 	var img := Image.create_empty(13, 13, false, Image.FORMAT_RGBA8)
-	img.fill(Color("1f9d55") if PowerUps.GOOD.has(id) else Color("a01838"))
+	img.fill(color_of(id))
 	_stamp(img, id, Vector2i(2, 2))
 	return ImageTexture.create_from_image(img)
 
 
-static func _stamp(img: Image, id: String, at: Vector2i) -> void:
+static func _stamp(img: Image, id: String, at: Vector2i, color: Color = Color.WHITE) -> void:
 	for y in 9:
 		var row: String = ICONS[id][y]
 		for x in 9:
 			if row[x] == "#":
-				img.set_pixel(at.x + x, at.y + y, Color.WHITE)
+				img.set_pixel(at.x + x, at.y + y, color)
 
 
 ## Styles: normal, sticky, slippery, reversed. Each has its own pattern, not only a colour.

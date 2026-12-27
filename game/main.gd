@@ -1054,8 +1054,11 @@ func _handle_events() -> void:
 				var good := PowerUps.GOOD.has(e.id)
 				view.sparkle(good)
 				sfx.play("life" if e.id == "life" else ("good" if good else "bad"))
-				sfx.speak(e.id)
-				_show_message(PowerUps.LABELS[e.id], good)
+				if e.limit:
+					_show_message(PowerUps.AT_LIMIT[e.id], good)
+				else:
+					sfx.speak(e.id)
+					_show_message(PowerUps.LABELS[e.id], good)
 			GameSim.Ev.BALL_LOST:
 				if sim.lives > 0:
 					sfx.play("lost")

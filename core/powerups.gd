@@ -10,13 +10,17 @@ const GOOD: Dictionary[String, int] = {
 const JOKE_BALLS: Array[String] = ["serial", "windue", "foerter"]
 const BAD: Dictionary[String, int] = {
 	"narrow": 2, "fast": 2, "small": 2, "fewer": 2, "slippery": 1, "reversed": 1,
-	"drunk": 2, "hiccup": 1, "draught": 1, "shy": 1, "paddle_fast": 1, "paddle_slow": 1,
-	"crooked": 1, "papers": 1, "sleepless": 1}
+	"drunk": 3, "hiccup": 2, "draught": 2, "shy": 2, "paddle_fast": 2, "paddle_slow": 2,
+	"crooked": 3, "papers": 3, "sleepless": 3}
+## The capsule with a question mark. It turns into any of the others when caught, so it is in neither list.
+const SURPRISE := "surprise"
+## They change the paddle by one step until the end of the level, see GameSim.paddle_steps.
+const PADDLE_STEPS: Dictionary[String, int] = {"wide": 1, "narrow": -1}
 ## Family jokes that only disturb the view, for a short time: see game/pranks.gd.
 const PRANKS: Array[String] = ["crooked", "papers", "sleepless"]
 ## Catching one while the other is active returns to normal.
 const OPPOSITE: Dictionary[String, String] = {
-	"wide": "narrow", "narrow": "wide", "slow": "fast", "fast": "slow", "big": "small", "small": "big",
+	"slow": "fast", "fast": "slow", "big": "small", "small": "big",
 	"paddle_fast": "paddle_slow", "paddle_slow": "paddle_fast"}
 ## Only one of each group is active: the newer one replaces the older one. So there is never more than one thing wrong
 ## with the paddle, with the flight of the ball and with the view, and no tilted screen with reversed controls.
@@ -35,6 +39,8 @@ const LABELS: Dictionary[String, String] = {
 	"crooked": "Krzywo gadam!", "papers": "Weź mi tu zrób!", "sleepless": "Całą noc nie spałam!",
 	"mahogany": "Mahoniowe powietrze!", "serial": "Tureckie seriale!", "windue": "Windue!",
 	"print": "Tłusty wydruk!", "foerter": "Foerter!"}
+## When the paddle cannot get any longer or shorter.
+const AT_LIMIT: Dictionary[String, String] = {"wide": "Dłuższa już nie będzie!", "narrow": "Krótsza już nie będzie!"}
 
 
 static func all() -> Array[String]:

@@ -8,7 +8,7 @@ var _checks := 0
 func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
 			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs, _jokes, _no_endless_path,
-			_effect_rules, _tricky_effects, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
+			_effect_rules, _paddle_length, _grows_at_the_wall, _surprises, _tricky_effects, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
 			_generated, _random_seeds, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bigger_blocks, _extra_balls, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c, _updates, _leaderboard]:
 		var only := OS.get_cmdline_user_args()
 		if not only.is_empty() and String(test.get_method()) not in only:
@@ -111,7 +111,7 @@ func _level_rules() -> void:
 	closed.types = {"a": "classic", "s": "steel"}
 	_check(closed.unreachable().size() == 4, "closed-in bricks were not found")
 	var t := Tuning.new()
-	_check(t.bad_share(2, 0) == 0.0 and is_equal_approx(t.bad_share(2, 20), 0.4), "bad capsule growth")
+	_check(is_equal_approx(t.bad_share(2, 0), 0.375) and is_equal_approx(t.bad_share(2, 20), 0.5), "bad capsule growth")
 	_check(t.level_speed(0) == 1.0 and t.level_speed(100) == t.level_speed(29), "speed growth")
 
 
@@ -676,22 +676,16 @@ func _no_endless_path() -> void:
 
 
 func _effect_rules() -> void:
-	for pair: Array in [["wide", "narrow"], ["slow", "fast"], ["big", "small"], ["paddle_fast", "paddle_slow"]]:
+	for pair: Array in [["slow", "fast"], ["big", "small"], ["paddle_fast", "paddle_slow"]]:
 		var sim := _sim(["a".repeat(26)])
 		sim.apply(pair[0])
 		_check(sim.effects.has(pair[0]), "%s not active" % pair[0])
 		sim.apply(pair[1])
 		_check(sim.effects.is_empty(), "%s and %s did not cancel" % pair)
 	var sim := _sim(["a".repeat(26)])
-	var width := sim.paddle_width()
-	sim.apply("wide")
-	var wide := sim.paddle_width()
-	sim.apply("wide")
-	_check(sim.paddle_width() == wide and wide > width, "wide paddle stacked")
-	sim.tuning.wide_factor = 2.5
 	sim.apply("fast")
 	sim.tuning.fast_factor = 2.0
-	_check(sim.paddle_width() <= width * 1.61 and sim.ball_speed() <= 170.0 * 1.41, "limits not respected")
+	_check(sim.ball_speed() <= 170.0 * 1.41, "limits not respected")
 	sim.effects.clear()
 	sim.apply("slippery")
 	sim.apply("reversed")
@@ -706,9 +700,9 @@ func _effect_rules() -> void:
 	sim.tuning.shrink_steps = 0
 	_throw(sim, Vector2(500, 200), Vector2(0.2, 1))
 	for id in PowerUps.all():
-		if id not in PowerUps.INSTANT and id not in ["narrow", "fast", "small", "slippery", "paddle_fast", "paddle_slow", "crooked"]:
+		if id not in PowerUps.INSTANT and id not in ["wide", "narrow", "fast", "small", "slippery", "paddle_fast", "paddle_slow", "crooked"]:
 			sim.apply(id)
-	_check(sim.effects.size() == 12, "expected twelve effects, got %s" % [sim.effects.keys()])
+	_check(sim.effects.size() == 11, "expected eleven effects, got %s" % [sim.effects.keys()])
 	_check(sim.effects.has("shy") and not sim.effects.has("drunk") and sim.effects.has("sleepless") and not sim.effects.has("papers"), "only the newest of a group stays")
 	var warned := 0
 	for i in 60 * 16:
@@ -721,12 +715,100 @@ func _effect_rules() -> void:
 			_check(not sim.effects.has("reversed") and not sim.effects.has("sleepless"), "reversed or a prank lasted too long")
 	_check(sim.effects.is_empty() and warned == 1, "effects left: %s, warnings: %d" % [sim.effects.keys(), warned])
 	sim = _sim(["a".repeat(26)])
-	for id: String in ["wide", "fast", "reversed", "fewer", "drunk", "papers"]:
+	for id: String in ["pierce", "narrow", "fast", "reversed", "fewer", "drunk", "papers"]:
 		sim.apply(id)
 	_throw(sim, Vector2(100, 350), Vector2.DOWN)
 	for i in 30:
 		sim.step(1.0 / 60.0, 0.0)
-	_check(sim.effects.keys() == ["wide"] and sim.lives == 4, "after losing a ball: %s" % [sim.effects.keys()])
+	_check(sim.effects.keys() == ["pierce"] and sim.lives == 4 and sim.paddle_steps == -1, "after losing a ball: %s" % [sim.effects.keys()])
+
+
+## The length of the paddle: one step for each capsule until the end of the level, within limits.
+func _paddle_length() -> void:
+	for difficulty in 3:
+		for heat: float in [0.0, 1.0]:
+			var sim := _sim(["a".repeat(26)])
+			sim.difficulty = difficulty
+			sim.heat = heat
+			var tag := "difficulty %d, heat %d" % [difficulty, heat]
+			var base := sim.paddle_width()
+			sim.apply("wide")
+			_check(is_equal_approx(sim.paddle_width(), base * 1.25), "%s: one step is %.0f of %.0f" % [tag, sim.paddle_width(), base])
+			sim.apply("narrow")
+			_check(sim.paddle_width() == base, "%s: opposite steps" % tag)
+			sim.events.clear()
+			for id: String in ["wide", "narrow"]:
+				# Every capsule changes something until the limit, and then says so.
+				var before := sim.paddle_width()
+				for i in 12:
+					sim.apply(id)
+					var width := sim.paddle_width()
+					_check(sim.events.back().limit == (width == before), "%s: %s %d" % [tag, id, i])
+					before = width
+				_check(before == (minf(base * 1.75, 218.4) if id == "wide" else maxf(base * 0.6, 36.0)), "%s: %s ends at %.1f" % [tag, id, before])
+				_check(sim.events.back().limit, "%s: no limit" % tag)
+	# It lasts for minutes and through a lost ball, and a new level starts normally.
+	var sim := _sim(["a".repeat(26)])
+	sim.tuning.help_when_left = 0
+	sim.apply("narrow")
+	var short := sim.paddle_width()
+	sim.god_mode = true
+	sim.sandbox = true
+	for i in 60 * 120:
+		sim.primary()
+		sim.step(1.0 / 60.0, 0.0)
+	_check(sim.paddle_width() == short, "the short paddle did not last")
+	sim.start(sim.level, sim.tuning, 0)
+	_check(sim.paddle_width() == sim.tuning.easy_paddle_width, "a new level keeps the old paddle")
+	# In the small arena the longest paddle is shorter, and one step back still shows.
+	for i in 5:
+		sim.apply("wide")
+	sim.wall_left = 150.0
+	sim.wall_right = 490.0
+	_check(is_equal_approx(sim.paddle_width(), 340.0 * 0.35), "in the small arena: %.0f" % sim.paddle_width())
+	sim.apply("wide")
+	_check(sim.events.back().limit, "longer than the small arena allows")
+	sim.apply("narrow")
+	_check(sim.paddle_width() < 340.0 * 0.35 - 1.0 and not sim.events.back().limit, "a step that nobody sees")
+
+
+## A small ball lying at a wall in honey grows back when the effect ends, but never into the wall.
+func _grows_at_the_wall() -> void:
+	var sim := _sim(["a".repeat(26)])
+	sim.tuning.help_when_left = 0
+	sim.apply("small")
+	sim.effects.small = 0.1
+	var b := _throw(sim, Vector2(GameSim.RIGHT - sim.ball_radius(), 200), Vector2(0.5, -1))
+	b.held = 1.0
+	for i in 20:
+		sim.step(1.0 / 60.0, 0.0)
+	_check(sim.effects.is_empty() and b.pos.x + sim.ball_radius() <= GameSim.RIGHT + 0.01, "the ball grew %.2f into the wall" % (b.pos.x + sim.ball_radius() - GameSim.RIGHT))
+
+
+## Question marks turn into good and bad things, and each kind of capsule falls from level 1 on.
+func _surprises() -> void:
+	var bad := 0
+	var seen := {}
+	for i in 1000:
+		var sim := _sim(["a".repeat(26)])
+		sim._rng.seed = i
+		sim.apply(PowerUps.SURPRISE)
+		_check(sim.events.size() == 1 and PowerUps.LABELS.has(sim.events[0].id), "a surprise without a name")
+		seen[sim.events[0].id] = true
+		bad += int(PowerUps.BAD.has(sim.events[0].id))
+	_check(seen.size() == 30 and bad > 440 and bad < 560, "surprises: %d kinds, %d of 1000 bad" % [seen.size(), bad])
+	var count := {"good": 0, "bad": 0, "surprise": 0}
+	for game in 400:
+		var sim := _sim(["a".repeat(26)])
+		sim._rng.seed = game
+		sim.tuning.drop_chance = 1.0
+		sim.tuning.max_falling = 100
+		for cell in sim.destructible_cells().slice(0, 10):
+			sim.hit_brick(cell)
+		for c in sim.capsules:
+			count["surprise" if c.id == PowerUps.SURPRISE else "good" if PowerUps.GOOD.has(c.id) else "bad"] += 1
+	print("  easy level 1, of 4000 capsules: ", count)
+	_check(absf(count.surprise / 4000.0 - 0.15) < 0.03 and absf(count.bad / 4000.0 - 0.85 * 0.225) < 0.03, "shares on level 1: %s" % count)
 
 
 ## The bad effects that change the flight or the paddle: they work, stay fair and let every level end.
@@ -934,7 +1016,7 @@ func _items() -> void:
 	var seen := {}
 	for i in 2000:
 		seen[PowerUps.pick(rng, i % 2 == 0)] = true
-	_check(seen.size() == 30 and Art.ICONS.size() == 30 and PowerUps.LABELS.size() == 30, "power-up lists differ")
+	_check(seen.size() == 30 and Art.ICONS.size() == 31 and PowerUps.LABELS.size() == 30, "power-up lists differ")
 
 
 func _saving() -> void:

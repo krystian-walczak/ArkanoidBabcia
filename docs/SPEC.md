@@ -97,6 +97,8 @@ Negative:
 - family pranks, 8 seconds: "Krzywo gadam" (tilted screen), "Weź mi tu zrób" (falling to-do lists), "Całą noc nie spałam"
   (swapped colours). Never in menus, and only one at a time.
 
+Surprise: a golden box with a question mark that turns into a random positive or negative one when caught.
+
 Reversed controls:
 - Affect both mouse and keyboard, for a short time only (about 6-8 seconds, tunable).
 - For the mouse, invert the relative movement. The paddle must never jump when the effect
@@ -107,9 +109,10 @@ Reversed controls:
 - Never affect menus, and never combine with the slippery paddle: the newer effect replaces
   the older one.
 
-Never include instant death. Define how effects stack, cancel and expire: for example, wide
-and narrow cancel each other out. Cap ball speed and paddle size in both directions. Losing
-a ball clears negative effects. Keep all tuning values in one data file.
+Never include instant death. Define how effects stack, cancel and expire: for example, slow
+and fast cancel each other out. Wide and narrow change the paddle by one step until the end of the level, also after
+a lost ball. Cap ball speed and paddle size in both directions, the paddle also by the width of the arena. Losing
+a ball clears the other negative effects. Keep all tuning values in one data file.
 
 ## Levels
 - 30 handmade levels, each a recognisable picture made of coloured bricks: flower, car, tree,

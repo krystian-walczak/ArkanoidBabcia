@@ -142,7 +142,7 @@ func sparkle(good: bool) -> void:
 	for i in 10:
 		var x := sim.paddle_x + randf_range(-0.5, 0.5) * sim.paddle_width()
 		_add_particle(Vector2(x, GameSim.PADDLE_Y - 2), Vector2(randf_range(-30, 30), randf_range(-130, -50)),
-			Color("8cf0a8") if good else Color("ff7a5a"), randf_range(0.2, 0.4))
+			Art.GOOD_SPARK if good else Art.BAD_SPARK, randf_range(0.2, 0.4))
 
 
 ## One step of a chain reaction, see GameSim.effect().
@@ -405,7 +405,7 @@ func _draw_timers() -> void:
 		var full := sim.tuning.duration(id)
 		draw_texture(_art("badge" + id, Art.badge.bind(id)), Vector2(x, 3))
 		draw_rect(Rect2(x - 3, 18, 19, 4), Art.OUTLINE)
-		draw_rect(Rect2(x - 2, 19, roundf(17.0 * clampf(sim.effects[id] / full, 0.0, 1.0)), 2), Color("ffe040"))
+		draw_rect(Rect2(x - 2, 19, roundf(17.0 * clampf(sim.effects[id] / full, 0.0, 1.0)), 2), Color("ffe040") if PowerUps.GOOD.has(id) else Art.BAD_SPARK)
 		i += 1
 
 

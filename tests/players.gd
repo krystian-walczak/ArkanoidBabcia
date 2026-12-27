@@ -90,7 +90,7 @@ func _play(index: int, game: int, difficulty: int, sum: Dictionary, run: GameRun
 		sim.step(DT, _move(sim))
 		time += DT
 		quiet += DT
-		sum.good += DT if sim.effects.keys().any(func(id: String) -> bool: return PowerUps.GOOD.has(id)) else 0.0
+		sum.good += DT if sim.effects.keys().any(func(id: String) -> bool: return PowerUps.GOOD.has(id)) or sim.paddle_steps > 0 else 0.0
 		sum.many += DT if sim.balls.size() > 1 else 0.0
 		for e in sim.events:
 			match e.type:

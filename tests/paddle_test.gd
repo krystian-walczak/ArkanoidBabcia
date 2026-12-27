@@ -47,7 +47,13 @@ func _sim(difficulty: int = 0, effects: Array = [], level_index: int = 0) -> Gam
 	var sim := GameSim.new()
 	sim.start(level, t, difficulty, 1, 0, level_index)
 	for id: String in effects:
-		sim.effects[id] = 1000.0
+		if PowerUps.PADDLE_STEPS.has(id):
+			# As far as it goes.
+			for i in 5:
+				sim.apply(id)
+			sim.events.clear()
+		else:
+			sim.effects[id] = 1000.0
 	return sim
 
 

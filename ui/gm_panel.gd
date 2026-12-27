@@ -123,14 +123,14 @@ func _build() -> void:
 
 	_button_row(box, [["< Level", "previous"], ["Level >", "next"], ["Effect >", "effect"], ["Endless >", "endless"], ["Arcade", "arcade"], ["Game over", "game_over"]])
 	_button_row(box, [["Block test", "test"], ["Intro cards", "intro"], ["All blocks", "all_blocks"], ["Bounces F6", "bounces"], ["Sandbox F7", "sandbox"], ["Shrink F8", "shrink"], ["Voice >", "voice"], ["Update", "update"]])
-	for ids: Array in [PowerUps.GOOD.keys(), PowerUps.BAD.keys()]:
+	for ids: Array in [PowerUps.GOOD.keys(), PowerUps.BAD.keys(), [PowerUps.SURPRISE]]:
 		var flow := HFlowContainer.new()
 		box.add_child(flow)
 		for id: String in ids:
 			var b := Button.new()
 			b.text = id
 			b.focus_mode = FOCUS_NONE
-			b.modulate = Color("b8ffd0") if PowerUps.GOOD.has(id) else Color("ffb0a0")
+			b.modulate = Art.color_of(id).lightened(0.6)
 			b.pressed.connect(func() -> void: command.emit("power:" + id))
 			flow.add_child(b)
 

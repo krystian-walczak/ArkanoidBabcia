@@ -19,19 +19,23 @@ extends Resource
 @export_range(1, 9, 1) var hard_lives: int = 3
 
 @export_group("Power-ups")
-@export_range(0, 1, 0.01) var drop_chance: float = 0.12
+@export_range(0, 1, 0.01) var drop_chance: float = 0.15
 @export_range(1, 8, 1) var max_falling: int = 3
 ## A level's promised multi-balls all come before this share of its blocks is gone.
 @export_range(0.1, 1, 0.05) var extra_balls_until: float = 0.6
-@export_range(0, 1, 0.05) var easy_bad_share: float = 0.15
-@export_range(0, 1, 0.05) var normal_bad_share: float = 0.3
-@export_range(0, 1, 0.05) var hard_bad_share: float = 0.4
+@export_range(0, 1, 0.05) var easy_bad_share: float = 0.3
+@export_range(0, 1, 0.05) var normal_bad_share: float = 0.4
+@export_range(0, 1, 0.05) var hard_bad_share: float = 0.5
+## This share of the drops are question marks, and this share of them turns into something bad.
+@export_range(0, 1, 0.05) var surprise_share: float = 0.15
+@export_range(0, 1, 0.05) var surprise_bad_share: float = 0.5
 @export_range(20, 200, 5) var capsule_speed: float = 65.0
 @export_range(3, 60, 1) var effect_time: float = 15.0
 @export_range(3, 20, 0.5) var reversed_time: float = 7.0
 @export_range(0.5, 4, 0.1) var reversed_warning: float = 1.5
-@export_range(1, 2.5, 0.05) var wide_factor: float = 1.5
-@export_range(0.3, 1, 0.05) var narrow_factor: float = 0.7
+## Each capsule makes the paddle longer or shorter by this share of its normal width, until the end of the level.
+@export_range(0.05, 1, 0.05) var wide_step: float = 0.25
+@export_range(0.05, 0.5, 0.05) var narrow_step: float = 0.2
 @export_range(0.4, 1, 0.05) var slow_factor: float = 0.75
 @export_range(1, 2, 0.05) var fast_factor: float = 1.25
 @export_range(1, 3, 0.1) var big_ball_factor: float = 1.7
@@ -89,11 +93,15 @@ extends Resource
 @export_range(0.3, 1, 0.05) var min_speed_factor: float = 0.7
 @export_range(1, 2.5, 0.05) var max_speed_factor: float = 1.4
 @export_range(0.3, 1, 0.05) var min_width_factor: float = 0.6
-@export_range(1, 2.5, 0.05) var max_width_factor: float = 1.6
+@export_range(1, 2.5, 0.05) var max_width_factor: float = 1.75
+## The paddle never gets shorter than this many pixels, and never longer than this share of the arena.
+@export_range(20, 80, 2) var min_paddle_pixels: float = 36.0
+@export_range(0.15, 1, 0.05) var max_paddle_share: float = 0.35
 
 @export_group("Difficulty growth")
 @export_range(0, 0.02, 0.001) var speed_growth_per_level: float = 0.006
-## Bad capsules start at zero on level 1 and reach their full share on this level.
+## Bad capsules start at this part of their share on level 1 and reach all of it on the level below.
+@export_range(0, 1, 0.05) var first_level_bad: float = 0.75
 @export_range(1, 30, 1) var full_bad_share_at_level: int = 12
 
 @export_group("Arcade and endless runs")
@@ -112,7 +120,7 @@ extends Resource
 @export_range(1, 1.6, 0.05) var endless_speed_factor: float = 1.3
 @export_range(0.5, 1, 0.05) var endless_paddle_factor: float = 0.8
 @export_range(0.2, 1, 0.05) var endless_drop_factor: float = 0.6
-@export_range(0, 0.6, 0.05) var endless_more_bad: float = 0.25
+@export_range(0, 0.6, 0.05) var endless_more_bad: float = 0.15
 
 @export_group("Endless levels")
 @export_range(40, 200, 5) var endless_min_bricks: int = 100
@@ -296,7 +304,7 @@ func endless_heat(board: int) -> float:
 
 func bad_share(difficulty: int, level_index: int) -> float:
 	var ramp := clampf(float(level_index) / maxf(full_bad_share_at_level - 1, 1.0), 0.0, 1.0)
-	return [easy_bad_share, normal_bad_share, hard_bad_share][difficulty] * ramp
+	return [easy_bad_share, normal_bad_share, hard_bad_share][difficulty] * lerpf(first_level_bad, 1.0, ramp)
 
 
 ## Later levels are slightly faster. The growth stops at level 30.
