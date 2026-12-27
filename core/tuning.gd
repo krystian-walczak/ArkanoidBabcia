@@ -152,6 +152,12 @@ extends Resource
 @export_range(100, 1200, 10) var key_max_speed: float = 520.0
 @export_range(0, 0.5, 0.01) var key_ramp_time: float = 0.12
 
+@export_group("Controller")
+@export_range(0.05, 0.5, 0.01) var stick_dead_zone: float = 0.2
+@export_range(200, 1200, 10) var stick_max_speed: float = 680.0
+## 1 is even, higher values give finer control near the middle of the stick.
+@export_range(1, 3, 0.05) var stick_curve: float = 1.5
+
 @export_group("Photo reveal")
 @export_range(0.2, 1, 0.05) var photo_brightness: float = 0.5
 @export_range(0, 1, 0.01) var clarity_at_50_percent: float = 0.25

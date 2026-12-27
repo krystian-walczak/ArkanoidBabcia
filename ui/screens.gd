@@ -8,6 +8,9 @@ signal photo_chosen(position: int)
 const PER_PAGE := 6
 const BLOCKS_PER_PAGE := 6
 
+## Screens that remember the chosen button for the controller. The others start at the most useful one.
+const REMEMBERED: Array[String] = ["menu", "modes", "settings", "pause", "album"]
+
 const TEXT := Color("fff8e8")
 const INK := Color("0a0a18")
 
@@ -33,6 +36,11 @@ var _status: Label
 var _progress: ProgressBar
 var _name_label: Label
 var _bar: PanelContainer
+## With a controller the buttons can have the focus. With mouse and keyboard they never do.
+var _pad := false
+var _actions: Dictionary[Button, String] = {}
+var _last: Dictionary[String, String] = {}
+var _name_help: Label
 
 
 func _ready() -> void:
@@ -103,6 +111,9 @@ func move_texts_to(layer: Node) -> void:
 
 ## Kinds: see the match below, or "" for none.
 func open(kind: String, data: Dictionary = {}) -> void:
+	var again := kind == _kind
+	_remember()
+	_actions.clear()
 	_kind = kind
 	_data = data
 	if _content:
@@ -148,6 +159,86 @@ func open(kind: String, data: Dictionary = {}) -> void:
 		"update_failed":
 			_card("Nie udało się", 84, "Gra działa dalej jak dotąd.", [["Jeszcze raz", "update_accept"], ["Później", "update_later"]]
 				if data.get("version", "") != "" else [["Graj dalej", "update_later"]])
+	_apply_pad(_last.get(kind, "") if again or kind in REMEMBERED else "")
+
+
+## Shows or hides the frame around the chosen button.
+func set_pad(on: bool) -> void:
+	if on == _pad:
+		return
+	_remember()
+	_pad = on
+	_apply_pad(_last.get(_kind, ""))
+
+
+## Moves the frame to the next button in this direction, if there is one.
+func move_focus(step: Vector2i) -> void:
+	var now := _focused()
+	if now == null:
+		_apply_pad("")
+		return
+	var side := SIDE_LEFT if step.x < 0 else (SIDE_RIGHT if step.x > 0 else (SIDE_TOP if step.y < 0 else SIDE_BOTTOM))
+	var next := now.find_valid_focus_neighbor(side)
+	if next is Button and _actions.has(next as Button):
+		next.grab_focus()
+
+
+func press_focused() -> void:
+	var now := _focused()
+	if now:
+		now.pressed.emit()
+
+
+func _focused() -> Button:
+	for b in _actions:
+		if b.has_focus():
+			return b
+	return null
+
+
+func _remember() -> void:
+	var now := _focused()
+	if now:
+		_last[_kind] = _actions[now]
+
+
+func _apply_pad(wanted: String) -> void:
+	for b in _actions:
+		b.focus_mode = FOCUS_ALL if _pad and not b.disabled else FOCUS_NONE
+	if is_instance_valid(_name_help) and _kind == "name":
+		_name_help.text = "Wybierz litery, potem Gotowe:" if _pad else "Wpisz imię na klawiaturze albo klikaj litery:"
+	if not _pad:
+		return
+	for action: String in [wanted, _first_action()]:
+		for b in _actions:
+			if _actions[b] == action and not b.disabled:
+				b.grab_focus()
+				return
+	for b in _actions:
+		if not b.disabled:
+			b.grab_focus()
+			return
+
+
+## The button a controller starts at, or "" for the first one.
+func _first_action() -> String:
+	match _kind:
+		"levels":
+			return "level:%d" % mini(_data.get("done", 0), _data.get("count", 1) - 1)
+		"new_run":
+			# The answer that ends nothing.
+			return "mode:" + str(_data.mode)
+		"name":
+			return "name_done" if _data.get("name", "") != "" else ""
+		"settings":
+			return "settings_done"
+		"reward":
+			return "album" if _data.get("album", false) else "next"
+		"blocks":
+			return "begin" if _data.get("intro", false) else "levels"
+		"album":
+			return "photo:0"
+	return ""
 
 
 ## The brick tulip above the title, in whole multiples so that the pixels stay square.
@@ -236,14 +327,17 @@ func _settings() -> void:
 		difficulty.size_flags_horizontal = SIZE_SHRINK_CENTER
 		box.add_child(difficulty)
 	# Side by side, so that everything fits on the screen, also with "Tłusty wydruk".
-	var pair := HBoxContainer.new()
-	pair.alignment = BoxContainer.ALIGNMENT_CENTER
-	pair.add_theme_constant_override("separation", _px(20))
-	box.add_child(pair)
-	pair.add_child(_bar_button("Głos robota: %s" % ("tak" if _data.get("voice", true) else "nie"), "voice", 560, 52))
-	pair.add_child(_bar_button("Pełny ekran: %s" % ("tak" if _data.get("fullscreen", true) else "nie"), "fullscreen", 560, 52))
-	for line: Array in [["Płynny obraz (V-Sync): %s" % ("tak" if _data.get("vsync", true) else "nie"), "vsync"],
-			["Grafika: %s" % _data.get("graphics", ""), "graphics"], ["Gotowe", "settings_done"]]:
+	_pair(box, ["Głos robota: %s" % ("tak" if _data.get("voice", true) else "nie"), "voice"],
+		["Pełny ekran: %s" % ("tak" if _data.get("fullscreen", true) else "nie"), "fullscreen"])
+	var graphics: Array = ["Grafika: %s" % _data.get("graphics", ""), "graphics"]
+	var lines: Array[Array] = [["Płynny obraz (V-Sync): %s" % ("tak" if _data.get("vsync", true) else "nie"), "vsync"]]
+	if _data.has("swap_ab"):
+		# Only with a controller.
+		_pair(box, graphics, ["Zamień A i B: %s" % ("tak" if _data.swap_ab else "nie"), "swap_ab"])
+	else:
+		lines.append(graphics)
+	lines.append(["Gotowe", "settings_done"])
+	for line in lines:
 		var b := _button(line[0], line[1], line[1] == "settings_done")
 		b.size_flags_horizontal = SIZE_SHRINK_CENTER
 		box.add_child(b)
@@ -254,6 +348,15 @@ func _settings() -> void:
 		version.grow_vertical = GROW_DIRECTION_BEGIN
 		version.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, _px(24))
 		_content.add_child(version)
+
+
+func _pair(box: VBoxContainer, left: Array, right: Array) -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", _px(20))
+	box.add_child(row)
+	for line: Array in [left, right]:
+		row.add_child(_bar_button(line[0], line[1], 560, 52))
 
 
 ## A bar below the photo. The photo itself moves up, so nothing covers it.
@@ -327,7 +430,7 @@ func _level_tile(index: int) -> Button:
 	var done: int = _data.get("done", 0)
 	var open_now := index <= done
 	var b := Button.new()
-	b.focus_mode = FOCUS_NONE
+	_actions[b] = "level:%d" % index
 	b.custom_minimum_size = Vector2(_px(292), _px(134))
 	b.disabled = not open_now
 	b.pressed.connect(func() -> void: chosen.emit("level:%d" % index))
@@ -460,7 +563,8 @@ func _board_row(grid: GridContainer, texts: Array, color: Color) -> void:
 func _name_entry() -> void:
 	var box := _card("Brawo! Wszystkie poziomy!" if _data.get("complete", false) else "Koniec gry!", 84, "", [])
 	box.add_child(_label("Miejsce %d: %s" % [_data.get("place", 1), Polish.points(_data.get("score", 0))], 54, TEXT))
-	box.add_child(_label("Wpisz imię na klawiaturze albo klikaj litery:", 44, TEXT))
+	_name_help = _label("", 44, TEXT)
+	box.add_child(_name_help)
 	_name_label = _label("", 90, Color("ffd23f"))
 	box.add_child(_name_label)
 	set_name_text(_data.get("name", ""))
@@ -540,7 +644,7 @@ func _album() -> void:
 	box.add_child(grid)
 	for i in pictures.size():
 		var b := Button.new()
-		b.focus_mode = FOCUS_NONE
+		_actions[b] = "photo:%d" % i
 		b.custom_minimum_size = Vector2(_px(520), _px(306))
 		b.icon = pictures[i]
 		b.expand_icon = true
@@ -649,7 +753,7 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 func _button(text: String, action: String, main: bool) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.focus_mode = FOCUS_NONE
+	_actions[b] = action
 	b.custom_minimum_size = Vector2(_px(820 if main else 760), _px(130 if main else 100))
 	b.add_theme_font_size_override("font_size", _fs(68 if main else 52))
 	b.pressed.connect(func() -> void: chosen.emit(action))
@@ -668,7 +772,13 @@ func _make_theme(base_font: Font) -> Theme:
 	t.set_stylebox("hover", "Button", _box(Color("3f7ae6"), Color("ffffff"), 20))
 	t.set_stylebox("disabled", "Button", _box(Color("20263c"), Color("4a5370"), 20))
 	t.set_stylebox("pressed", "Button", _box(Color("1c3f88"), Color("8fb8ff"), 20))
-	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+	# A thick frame around the button, so that the choice is clear without relying on colour.
+	var frame := _box(Color.TRANSPARENT, Color("ffd23f"), 20)
+	frame.draw_center = false
+	frame.set_border_width_all(_px(12))
+	frame.set_expand_margin_all(_px(10))
+	t.set_stylebox("focus", "Button", frame)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		t.set_color(state, "Button", Color.WHITE)
 	return t
 

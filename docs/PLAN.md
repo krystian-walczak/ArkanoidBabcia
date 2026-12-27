@@ -147,3 +147,13 @@ keeps lost lives lost; starting a new game puts the unfinished one into the tabl
 
 The user replaced "Fully offline" from the brief: the repository is public and the game updates itself from its releases, see `CLAUDE.md`.
 Photos are always copied by hand.
+
+## Android port (planned, asked for by the user)
+
+Target: landscape, with the controller of handhelds such as the AYN Thor. Only its main screen is used.
+
+1. Controller support, developed on Windows: done, tested with simulated input only, not yet with a real controller.
+2. Windows-only parts (updater, wallpaper helper, full screen, files beside the .exe) behind one switch.
+3. Android export: arm64, landscape, immersive, icons, signing key kept outside the repository. `quit_on_go_back` must be off.
+4. First test on the device: A/B order, right screen, 120 Hz, sound delay, sleep and resume, saves.
+5. Photos: the player picks a folder once. Prototype first. An APK that contains real photos must never be published.

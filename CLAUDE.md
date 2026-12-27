@@ -38,6 +38,7 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
     & $godot --headless --path . --script res://tests/arena_test.gd      # shrinking arena
     & $godot --path . --script res://tests/block_screens.gd -- C:/some/folder 1920x1080   # materials, cards, chains
     & $godot --headless --path . --script res://tests/gm_test.gd          # real scene, keys, mouse, Game Master
+    & $godot --headless --path . --script res://tests/pad_test.gd         # controller; with a window and "-- C:/folder 1920x1080" also pictures
     & $godot --headless --path . --script res://tools/make_dev_photos.gd   # fill dev_photos/ (not in Git)
     & $godot --headless --path . --script res://tests/photo_test.gd       # photos, saving, Album; needs a build first
     & $godot --path . --script res://tests/photo_screens.gd -- C:/some/folder 1920x1080   # reward, Album, effects.png
@@ -174,6 +175,10 @@ so they never touch the real Pictures folder or wallpaper.
 - Simulation uses floats; snap to pixels only when drawing.
 - No magic gameplay numbers in code: they go in `core/tuning.gd`. An `@export_range` value there
   gets a Game Master slider automatically.
+- `game/gamepad.gd` holds the state of the controller, `main._pad_event` acts on it. All face and shoulder buttons fire; in menus A chooses
+  and B goes back (`save.swap_ab` swaps them, for handhelds that report them the other way round). Triggers are not used.
+- Buttons in `ui/screens.gd` register in `_actions` and get the focus only while the controller is in use. `Screens._first_action` says where
+  the frame starts. `pad_test.gd` checks that every button of every screen can be reached: add new screens to its list.
 - Input actions: `move_left`, `move_right`, `primary` (launch and fire), `pause`.
 - Commit `.uid` and `.import` files, never `.godot/` or `release/`.
 - The user may have the editor open: re-read `.tscn` and `project.godot` before editing.

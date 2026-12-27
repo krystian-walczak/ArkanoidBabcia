@@ -27,6 +27,8 @@ var vsync := true
 var fullscreen := true
 var voice := true
 var graphics := GRAPHICS[0]
+## For controllers that report A and B the other way round.
+var swap_ab := false
 ## Block materials the player has already been shown.
 var known: Array[String] = []
 
@@ -47,7 +49,7 @@ func save_game() -> bool:
 	if file == null:
 		return false
 	file.store_string(JSON.stringify({"version": 1, "difficulty": difficulty, "level": level,
-		"unlocked": unlocked, "endless": endless, "runs": saved_runs, "boards": saved_boards, "player_name": player_name, "score": score, "volume": volume, "vsync": vsync, "fullscreen": fullscreen, "voice": voice, "graphics": graphics, "known": known}, "\t"))
+		"unlocked": unlocked, "endless": endless, "runs": saved_runs, "boards": saved_boards, "player_name": player_name, "score": score, "volume": volume, "vsync": vsync, "fullscreen": fullscreen, "voice": voice, "graphics": graphics, "swap_ab": swap_ab, "known": known}, "\t"))
 	file.close()
 	if file.get_error() != OK:
 		return false
@@ -142,6 +144,8 @@ func _read(file: String) -> bool:
 	voice = _flag(data.get("voice"))
 	var look: Variant = data.get("graphics")
 	graphics = look if look is String and look in GRAPHICS else GRAPHICS[0]
+	var swap: Variant = data.get("swap_ab")
+	swap_ab = swap is bool and swap
 	known.clear()
 	var blocks: Variant = data.get("known")
 	if blocks is Array:

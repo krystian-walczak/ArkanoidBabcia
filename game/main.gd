@@ -16,6 +16,12 @@ const MESSAGE_TIME := 2.2
 const UPDATE_CLICK_DELAY := 600
 ## The same for the screen after the last life.
 const NAME_CLICK_DELAY := 600
+## The controller has no pointer, so a button pressed for the game could hit a new screen at once.
+const PAD_DELAY := 600
+## This much mouse movement in pixels ends the use of the controller.
+const MOUSE_WAKE := 24.0
+## One event counts for no more than this: Windows reports a huge jump when a window opens or comes to the front.
+const MOUSE_WAKE_STEP := 8.0
 const PRAISE: Array[String] = ["Brawo, Babciu!", "Wspaniale, Babciu!", "Cudownie, Babciu!", "Pięknie, Babciu!"]
 const GRAPHICS_NAMES: Dictionary[String, String] = {"auto": "automatyczna", "full": "pełna", "simple": "prosta"}
 ## Graphics "cards" that are really the processor. Windows uses the first one when the driver is missing.
@@ -62,6 +68,11 @@ var _typed_fresh := true
 var _name_opened := 0
 var _update_offered := false
 var _update_opened := 0
+
+var pad := Gamepad.new()
+## Mouse movement since the controller was used. A nudge of the table does not count.
+var _mouse_wake := 0.0
+var _state_opened := 0
 
 var _bot := Bot.new()
 var _photo := TextureRect.new()
@@ -146,6 +157,8 @@ func _ready() -> void:
 	if pictures_folder == "":
 		pictures_folder = OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
 	library.open(photo_folder)
+	pad.swapped = save.swap_ab
+	Input.joy_connection_changed.connect(_on_pad_connected)
 	_build_scene()
 	gm.set_difficulty(save.difficulty)
 	level_index = save.level
@@ -490,6 +503,7 @@ func start_level(in_sandbox: bool = false) -> void:
 
 func _set_state(next: State) -> void:
 	state = next
+	_state_opened = Time.get_ticks_msec()
 	_photo_shift = 0.0
 	_album_photo = false
 	match next:
@@ -599,19 +613,76 @@ func _praise() -> String:
 
 func _update_mouse() -> void:
 	var play := state == State.PLAYING and not gm.visible and not sandboxing
-	var wanted := Input.MOUSE_MODE_CAPTURED if play else Input.MOUSE_MODE_VISIBLE
+	var wanted := Input.MOUSE_MODE_CAPTURED if play else (Input.MOUSE_MODE_HIDDEN if pad.active else Input.MOUSE_MODE_VISIBLE)
 	if Input.mouse_mode != wanted:
 		Input.mouse_mode = wanted
 	_mouse_move = 0.0
 	_key_direction = 0.0
 
 
+func _use_pad(on: bool) -> void:
+	_mouse_wake = 0.0
+	if pad.active != on:
+		pad.active = on
+		screens.set_pad(on)
+		_update_mouse()
+
+
+func _on_pad_connected(_device: int, connected: bool) -> void:
+	pad.release()
+	if not connected and pad.active and state == State.PLAYING and not gm.visible:
+		_set_state(State.PAUSED)
+	if screens.kind() == "settings":
+		_open_settings()
+
+
+## Everything a controller does except moving, which is read once a frame.
+func _pad_event(event: InputEvent) -> void:
+	if not pad.handle(event) or gm.visible:
+		return
+	var woke := not pad.active
+	_use_pad(true)
+	if not event is InputEventJoypadButton:
+		return
+	var button := (event as InputEventJoypadButton).button_index
+	if state == State.PLAYING:
+		if button == JOY_BUTTON_START or button == JOY_BUTTON_BACK:
+			_set_state(State.PAUSED)
+		elif button in Gamepad.FIRE:
+			sim.primary()
+		return
+	# The first press only shows where the frame is.
+	if woke or screens.kind() == "" or Time.get_ticks_msec() - _state_opened < (PAD_DELAY if state in [State.REWARD, State.LOST, State.NAME, State.INTRO] else 0):
+		return
+	if pad.is_confirm(button):
+		screens.press_focused()
+	elif state == State.NAME:
+		if button == JOY_BUTTON_START:
+			_on_chosen("name_done")
+		elif pad.is_back(button):
+			_on_chosen("erase")
+	elif pad.is_back(button) or (button == JOY_BUTTON_START and screens.kind() in ["pause", "blocks"]):
+		_go_back()
+
+
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		pad.release()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and pause_on_focus_loss and state == State.PLAYING and not gm.visible:
 		_set_state(State.PAUSED)
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		_pad_event(event)
+		# Godot would move the focus a second time.
+		get_viewport().set_input_as_handled()
+		return
+	if pad.active:
+		if event is InputEventMouseMotion:
+			_mouse_wake += minf((event as InputEventMouseMotion).relative.length(), MOUSE_WAKE_STEP)
+		if _mouse_wake > MOUSE_WAKE or ((event is InputEventMouseButton or event is InputEventKey) and event.is_pressed()):
+			_use_pad(false)
 	if sandboxing and state == State.PLAYING and not gm.visible:
 		var at := (get_viewport().get_mouse_position() if not event is InputEventMouse else (event as InputEventMouse).position)
 		if sandbox.handle(event, (at - _game_rect.position) * GAME_SIZE.x / _game_rect.size.x):
@@ -645,6 +716,32 @@ func _input(event: InputEvent) -> void:
 					_on_gm_command("shrink")
 
 
+## Esc, or B on a controller.
+func _go_back() -> void:
+	if screens.kind() == "settings":
+		_on_chosen("settings_done")
+	elif screens.kind() == "difficulty":
+		_on_chosen("settings")
+	elif state == State.PLAYING:
+		_set_state(State.PAUSED)
+	elif state == State.PAUSED:
+		_set_state(State.PLAYING)
+	elif state == State.ALBUM:
+		_on_chosen("album" if _album_photo else "menu")
+	elif state == State.BLOCKS:
+		_on_chosen("levels")
+	elif screens.kind() == "new_run":
+		_on_chosen("mode:" + _board_mode)
+	elif state == State.LEVELS or state == State.BOARD:
+		_on_chosen("modes")
+	elif state == State.MODES:
+		_on_chosen("menu")
+	elif state == State.INTRO:
+		_on_chosen("begin")
+	elif screens.kind().begins_with("update"):
+		_on_chosen("update_later")
+
+
 ## Typing the name on the keyboard. The letters on the screen do the same. A key that is held down does not repeat its
 ## letter: it can still be A or D from moving the paddle.
 func _name_key(event: InputEventKey) -> void:
@@ -667,24 +764,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if gm.visible:
 			gm.visible = false
 			_update_mouse()
-		elif state == State.PLAYING:
-			_set_state(State.PAUSED)
-		elif state == State.PAUSED:
-			_set_state(State.PLAYING)
-		elif state == State.ALBUM:
-			_on_chosen("album" if _album_photo else "menu")
-		elif state == State.BLOCKS:
-			_on_chosen("levels")
-		elif screens.kind() == "new_run":
-			_on_chosen("mode:" + _board_mode)
-		elif state == State.LEVELS or state == State.BOARD:
-			_on_chosen("modes")
-		elif state == State.MODES:
-			_on_chosen("menu")
-		elif state == State.INTRO:
-			_on_chosen("begin")
-		elif screens.kind().begins_with("update"):
-			_on_chosen("update_later")
+		else:
+			_go_back()
 	elif event.is_action_pressed("primary") and state == State.INTRO and event is InputEventKey:
 		_on_chosen("begin")
 	elif event.is_action_pressed("primary") and state == State.PLAYING and not gm.visible:
@@ -736,14 +817,21 @@ func _apply_settings() -> void:
 
 
 func _open_settings() -> void:
-	screens.open("settings", {"volume": save.volume, "vsync": save.vsync, "fullscreen": save.fullscreen, "voice": save.voice,
+	var data := {"volume": save.volume, "vsync": save.vsync, "fullscreen": save.fullscreen, "voice": save.voice,
 		"graphics": GRAPHICS_NAMES[save.graphics],
 		# Another difficulty restarts the level, so it cannot be changed during a pause.
 		"difficulty": DIFFICULTIES[save.difficulty] if _settings_from == State.MENU else "",
-		"version": updater.describe()})
+		"version": updater.describe()}
+	if pad.active or not Input.get_connected_joypads().is_empty():
+		data.swap_ab = save.swap_ab
+	screens.open("settings", data)
 
 
 func _process(delta: float) -> void:
+	if pad.active and state != State.PLAYING and screens.kind() != "" and not gm.visible:
+		var step := pad.menu_step(delta)
+		if step != Vector2i.ZERO:
+			screens.move_focus(step)
 	var frozen := gm.visible and not gm.run_while_open
 	var dt := 0.0 if frozen else minf(delta, MAX_FRAME) * gm.game_speed
 	if state == State.PLAYING and dt > 0.0:
@@ -776,9 +864,10 @@ func _play(dt: float) -> void:
 		sim.fire()
 		move = _bot.paddle_delta(sim, dt)
 	else:
-		move = _mouse_move * tuning.mouse_sensitivity * GAME_SIZE.x / _game_rect.size.x + _keyboard_move(dt)
+		move = _mouse_move * tuning.mouse_sensitivity * GAME_SIZE.x / _game_rect.size.x + _keyboard_move(dt) \
+			+ pad.stick(tuning.stick_dead_zone, tuning.stick_curve) * tuning.stick_max_speed * dt
 		# Holding the button keeps firing, which is easier than fast clicking.
-		if Input.is_action_pressed("primary") and not sim.has_stuck_ball() and not sandboxing:
+		if (Input.is_action_pressed("primary") or pad.fires()) and not sim.has_stuck_ball() and not sandboxing:
 			sim.fire()
 	_mouse_move = 0.0
 	_message_time -= dt
@@ -795,7 +884,7 @@ func _update_weather(dt: float) -> void:
 
 
 func _keyboard_move(dt: float) -> float:
-	var direction := Input.get_axis("move_left", "move_right")
+	var direction := clampf(Input.get_axis("move_left", "move_right") + pad.d_pad(), -1.0, 1.0)
 	if direction != _key_direction:
 		_key_direction = direction
 		_key_time = 0.0
@@ -939,7 +1028,7 @@ func _update_hud() -> void:
 	var hint := ""
 	screens.set_text_scale(tuning.fat_print_factor if playing and sim.effects.has("print") else 1.0)
 	if state == State.PLAYING and sim.has_stuck_ball() and not sandboxing:
-		hint = "Kliknij, aby wypuścić piłkę"
+		hint = "Naciśnij przycisk, aby wypuścić piłkę" if pad.active else "Kliknij, aby wypuścić piłkę"
 	screens.set_hud(playing, "Test" if testing else ("Plansza %d" % (level_index - Generator.FIRST + 1) if _is_endless() else ("Arcade: %d z %d" % [level_index + 1, Generator.FIRST] if run else "Poziom %d" % (level_index + 1))), sim.score, hint)
 	if not playing:
 		screens.set_message("", true)
@@ -1066,6 +1155,11 @@ func _on_chosen(action: String) -> void:
 		"graphics":
 			save.graphics = SaveGame.GRAPHICS[(SaveGame.GRAPHICS.find(save.graphics) + 1) % SaveGame.GRAPHICS.size()]
 			_set_simple(_wants_simple())
+			save.save_game()
+			_open_settings()
+		"swap_ab":
+			save.swap_ab = not save.swap_ab
+			pad.swapped = save.swap_ab
 			save.save_game()
 			_open_settings()
 		"easy", "normal", "hard":
