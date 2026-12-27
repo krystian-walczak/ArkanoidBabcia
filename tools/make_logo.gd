@@ -1,5 +1,6 @@
 extends SceneTree
-## Draws the logo, a yellow tulip made of bricks with a ball and a paddle: assets/logo.png for the menu and assets/icon.png.
+## Draws the logo, a yellow tulip made of bricks with a ball and a paddle: assets/logo.png for the menu, assets/icon.png
+## and the two layers of the Android icon, which the system cuts to a circle or another shape.
 ## Run: godot --headless --path . --script res://tools/make_logo.gd, then --import.
 
 const SIZE := 64
@@ -44,6 +45,15 @@ func _initialize() -> void:
 	icon.blend_rect(logo, Rect2i(0, 0, SIZE, SIZE), Vector2i.ZERO)
 	icon.resize(256, 256, Image.INTERPOLATE_NEAREST)
 	print("icon: ", error_string(icon.save_png("res://assets/icon.png")))
+	# Only the middle 264 of 432 pixels are always visible.
+	var layer := Image.create_empty(432, 432, false, Image.FORMAT_RGBA8)
+	var large := logo.duplicate() as Image
+	large.resize(SIZE * 3, SIZE * 3, Image.INTERPOLATE_NEAREST)
+	layer.blit_rect(large, Rect2i(Vector2i.ZERO, large.get_size()), (layer.get_size() - large.get_size()) / 2)
+	print("android foreground: ", error_string(layer.save_png("res://assets/android_foreground.png")))
+	for y in 432:
+		layer.fill_rect(Rect2i(0, y, 432, 1), Color("2a3f86").lerp(Color("18204c"), floorf(y / 54.0) / 7.0))
+	print("android background: ", error_string(layer.save_png("res://assets/android_background.png")))
 	quit()
 
 

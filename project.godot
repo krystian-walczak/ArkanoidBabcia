@@ -21,6 +21,7 @@ window/size/viewport_height=1080
 window/size/mode=4
 window/size/window_width_override=1280
 window/size/window_height_override=720
+window/handheld/orientation=4
 
 [input]
 
@@ -46,5 +47,6 @@ pause={
 environment/defaults/default_clear_color=Color(0.03, 0.04, 0.08, 1)
 
 textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

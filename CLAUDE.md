@@ -177,6 +177,9 @@ so they never touch the real Pictures folder or wallpaper.
 - Simulation uses floats; snap to pixels only when drawing.
 - No magic gameplay numbers in code: they go in `core/tuning.gd`. An `@export_range` value there
   gets a Game Master slider automatically.
+- Android build: `$godot --headless --path . --export-debug Android release/android/ArkanoidBabcia.apk`. Needs the Android templates of the
+  same Godot version, and in Godot's editor settings the paths of JDK 17 and of an Android SDK with platform 36, build-tools 36.1.0 and
+  platform-tools. arm64 only, no permissions. Signing keys never go into the repository. Raise `version/code` for every APK given away.
 - `game/platform.gd` is the only place that asks which system this is: updater, window, wallpaper, mouse capture and the folder for photos,
   `tuning.cfg` and `gamemaster.txt`. Try the Android branch on Windows with `-- --mobile` (development only).
 - `game/gamepad.gd` holds the state of the controller, `main._pad_event` acts on it. All face and shoulder buttons fire; in menus A chooses
