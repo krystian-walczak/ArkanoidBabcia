@@ -151,7 +151,7 @@ func _build() -> void:
 	_check(options, "V-Sync", true, func(on: bool) -> void:
 		vsync = on
 		command.emit("vsync"))
-	_simple_box = _check(options, "Simple graphics", false, func(on: bool) -> void:
+	_simple_box = _check(options, "Simple graphics", simple, func(on: bool) -> void:
 		simple = on
 		command.emit("graphics"))
 
