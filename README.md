@@ -109,7 +109,10 @@ it and restarts the game in the new version, "Później" asks again at the next 
 touched, and without internet nothing changes. The settings screen shows the version. The previous version stays in the folder
 `aktualizacja`. It sends no data about the player.
 
-- To switch it off, put an empty file named `bez_aktualizacji.txt` beside the .exe.
+On Android the game downloads the new version and Android asks whether to install it. The first time you must also allow the game to
+install apps. Then open the game again.
+
+- To switch it off on Windows, put an empty file named `bez_aktualizacji.txt` beside the .exe.
 - The game folder must be writable, so the desktop or Documents is fine, `C:\Program Files` is not.
 
 ## Progress

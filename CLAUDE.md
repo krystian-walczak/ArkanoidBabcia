@@ -186,9 +186,11 @@ so they never touch the real Pictures folder or wallpaper.
 - Simulation uses floats; snap to pixels only when drawing.
 - No magic gameplay numbers in code: they go in `core/tuning.gd`. An `@export_range` value there
   gets a Game Master slider automatically.
-- Android build: `$godot --headless --path . --export-debug Android release/android/ArkanoidBabcia.apk`. Needs the Android templates of the
+- Android build: `$godot --headless --path . --export-debug Android release/android/ArkanoidBabcia.apk`. Android updates itself too, see below. Needs the Android templates of the
   same Godot version, and in Godot's editor settings the paths of JDK 17 and of an Android SDK with platform 36, build-tools 36.1.0 and
-  platform-tools. arm64 only, no permissions. Signing keys never go into the repository. Raise `version/code` for every APK given away.
+  platform-tools. arm64 only. Permissions: internet and asking to install packages, both only for the updater. Godot ignores unknown names in
+  `export_presets.cfg` silently: check the finished APK with `aapt2 dump badging`. Always sign with the one key that the user keeps outside
+  the repository (certificate SHA-256 `8c77e61f...`): with another key no installed game can be updated. Raise `version/code` for every APK given away.
 - `game/platform.gd` is the only place that asks which system this is: updater, window, wallpaper, mouse capture and the folder for photos,
   `tuning.cfg` and `gamemaster.txt`. Try the Android branch on Windows with `-- --mobile` (development only).
 - `photos/photo_import.gd` (Android only): "Wybierz zdjęcia" in the settings opens the system's folder picker and copies the photos into
@@ -210,5 +212,11 @@ so they never touch the real Pictures folder or wallpaper.
 - Version 1.1.0 had no pop-up and updates silently when it closes.
 - It replaces only `Updater.FILES`, never photos, captions, `tuning.cfg` or saves. Keep the zip layout, the exit code and the check
   argument working for ever: old installed versions depend on them. Saves must stay readable by newer versions.
+- Android: the same pop-up, then the game downloads the APK into `user://aktualizacja`, checks the SHA-256 and opens it with
+  `OS.shell_open`. Android asks the player and installs it. The first time the player must allow the game to install apps. The download is
+  kept and used again until the game is up to date, because some versions of Android close the game at that moment.
+- A full release needs both files, `ArkanoidBabcia-<version>.zip` and `ArkanoidBabcia-<version>.apk`: each system ignores a release without
+  its own file. The APK needs a higher `version/code` than every one before it. Pre-releases are never offered to anybody.
 - Off in the editor, with `--bot`, with `-- --no-update`, or with a file `bez_aktualizacji.txt` beside the .exe.
-- `tests/update_server.gd` plays GitHub: start the exported game with `-- --update-from=http://127.0.0.1:<port>/latest --update-auto` (no clicks needed). "Update" in the F1 panel shows the pop-up.
+- `tests/update_server.gd` plays GitHub: start the exported game with `-- --update-from=http://127.0.0.1:<port>/latest --update-auto` (no clicks needed). For Android put the
+  argument into `command_line/extra_args` of a test build and run `adb reverse tcp:<port> tcp:<port>`. "Update" in the F1 panel shows the pop-up.

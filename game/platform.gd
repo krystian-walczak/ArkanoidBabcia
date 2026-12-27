@@ -2,7 +2,7 @@ class_name Platform
 extends RefCounted
 ## The only place that knows on which system the game runs. Everything else asks here what is possible.
 ## The game is made for Windows; handhelds and phones with Android can do less: the system owns the window, installs the
-## updates and hides the folder of the program.
+## downloaded updates and hides the folder of the program.
 
 ## Start the project on Windows with "-- --mobile" to try the other branch. Tests set this directly.
 static var mobile := OS.has_feature("mobile") or (OS.has_feature("editor") and "--mobile" in OS.get_cmdline_user_args())
@@ -11,6 +11,11 @@ static var mobile := OS.has_feature("mobile") or (OS.has_feature("editor") and "
 ## The game can swap its own .exe for a newer one.
 static func updates_itself() -> bool:
 	return not mobile
+
+
+## An update is a whole new package. The game downloads it and the system installs it, after asking the player.
+static func installs_package() -> bool:
+	return mobile
 
 
 ## There is a window that can leave the full screen.

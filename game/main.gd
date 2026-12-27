@@ -187,6 +187,7 @@ func _ready() -> void:
 	updater.found.connect(_offer_update)
 	updater.failed.connect(_open_update.bind("update_failed"))
 	updater.ready_to_restart.connect(get_tree().quit)
+	updater.installing.connect(_open_update.bind("update_install"))
 	add_child(updater)
 	if gm_enabled and "--bot" in OS.get_cmdline_user_args():
 		# For testing the exported game without anyone at the keyboard.
@@ -1297,6 +1298,8 @@ func _on_chosen(action: String) -> void:
 			if action == "update_later":
 				updater.cancel()
 				_set_state(State.MENU)
+			elif updater.step == Updater.Step.READY:
+				updater.install()
 			else:
 				screens.open("update_running", {"version": updater.version})
 				updater.accept()

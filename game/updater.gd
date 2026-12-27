@@ -8,18 +8,26 @@ extends Node
 ##    hidden. It must report its own number.
 ## 3. The game closes, swaps the files and starts again. Never swap earlier: a running game still reads from its .exe.
 ##
+## On Android step 2 only downloads the package and compares its checksum. Then the system asks the player and installs it.
+## It refuses a package that was signed with another key or has a lower version/code. The download is kept until the
+## game is up to date, because Android may close the game when the player allows it to install something.
+##
 ## Every problem leaves the game as it is. Photos and progress are never touched.
 
 signal found
 signal failed
 ## Time to close the game. It starts again by itself.
 signal ready_to_restart
+## Android: the package is ready and the system has been asked to install it.
+signal installing
 
 const SOURCE := "https://api.github.com/repos/krystian-walczak/ArkanoidBabcia/releases/latest"
 const DOWNLOADS := "https://github.com/krystian-walczak/ArkanoidBabcia/releases/download/"
 ## For tests with a server on the same computer.
 const LOCAL := "http://127.0.0.1:"
 const FOLDER := "aktualizacja"
+const ZIP := "nowa.zip"
+const PACKAGE := "nowa.apk"
 ## A file with this name beside the .exe switches updates off.
 const OFF_FILE := "bez_aktualizacji.txt"
 const EXE := "ArkanoidBabcia.exe"
@@ -52,11 +60,13 @@ var _url := ""
 var _thread: Thread
 var _process_id := -1
 var _waited := 0.0
+## The package of an earlier start is being looked at. If it is not the right one, it is downloaded again.
+var _reusing := false
 
 
 ## For the settings screen.
 func describe() -> String:
-	return "Wersja %s" % current() + ("\nDostępna nowa: %s" % version if step == Step.FOUND else "")
+	return "Wersja %s" % current() + ("\nDostępna nowa: %s" % version if step == Step.FOUND or step == Step.READY else "")
 
 
 static func current() -> String:
@@ -96,7 +106,7 @@ static func _numbers(text: String) -> Array[int]:
 
 
 ## Reads GitHub's answer: {version, url, digest}, or an empty one if anything looks wrong.
-static func read_release(text: String, downloads: String = DOWNLOADS) -> Dictionary:
+static func read_release(text: String, downloads: String = DOWNLOADS, ending: String = "zip") -> Dictionary:
 	var json := JSON.new()
 	if json.parse(text) != OK or not json.data is Dictionary:
 		return {}
@@ -107,7 +117,7 @@ static func read_release(text: String, downloads: String = DOWNLOADS) -> Diction
 	if _numbers(number).is_empty():
 		return {}
 	for asset: Variant in release.assets:
-		if not asset is Dictionary or asset.get("name") != "ArkanoidBabcia-%s.zip" % number:
+		if not asset is Dictionary or asset.get("name") != "ArkanoidBabcia-%s.%s" % [number, ending]:
 			continue
 		var url := str(asset.get("browser_download_url"))
 		var digest := str(asset.get("digest"))
@@ -162,11 +172,12 @@ static func swap(folder: String, exe: String) -> bool:
 func _ready() -> void:
 	set_process(false)
 	var args := OS.get_cmdline_user_args()
-	if not Platform.updates_itself() or OS.has_feature("editor") or "--bot" in args or "--no-update" in args or checked_version() != "" or FileAccess.file_exists(_exe().get_base_dir().path_join(OFF_FILE)):
+	if OS.has_feature("editor") or "--bot" in args or "--no-update" in args or checked_version() != "" or FileAccess.file_exists(Platform.files_folder().path_join(OFF_FILE)):
 		step = Step.OFF
 		return
 	# Windows may have held a file of the last attempt for a moment too long.
-	_clean()
+	if not Platform.installs_package():
+		_clean()
 	if FAILED in args:
 		step = Step.OFF
 		(func() -> void: failed.emit()).call_deferred()
@@ -183,7 +194,11 @@ func _exe() -> String:
 
 
 func _folder() -> String:
-	return _exe().get_base_dir().path_join(FOLDER)
+	return Platform.files_folder().path_join(FOLDER)
+
+
+func _download_path() -> String:
+	return _folder().path_join(PACKAGE if Platform.installs_package() else ZIP)
 
 
 func _stop(why: String) -> void:
@@ -209,14 +224,30 @@ func accept() -> void:
 		failed.emit()
 		return
 	DirAccess.make_dir_recursive_absolute(_folder())
+	_reusing = Platform.installs_package() and FileAccess.file_exists(_download_path())
+	if _reusing:
+		_start_preparing()
+	else:
+		_download()
+
+
+func _download() -> void:
 	_clean()
 	step = Step.DOWNLOADING
 	_request = _new_request(3600.0, MAX_ZIP)
 	_request.download_chunk_size = 262144
-	_request.download_file = _folder().path_join("nowa.zip")
+	_request.download_file = _download_path()
 	_request.request_completed.connect(_on_downloaded)
 	if _request.request(_url) != OK:
 		_stop("the download did not start")
+
+
+## Asks Android to install the downloaded package. The system shows its own questions and closes the game when it agrees.
+func install() -> void:
+	if step == Step.READY and OS.shell_open(_download_path()) != OK:
+		step = Step.FOUND
+		print("Update: Android cannot open the package")
+		failed.emit()
 
 
 ## The player changed their mind. The update stays available.
@@ -250,7 +281,7 @@ func progress() -> float:
 
 ## Removes what an unfinished update left behind, but not the previous version.
 func _clean() -> void:
-	for file: String in FILES + (["nowa.zip"] as Array[String]):
+	for file: String in FILES + ([ZIP, PACKAGE] as Array[String]):
 		if FileAccess.file_exists(_folder().path_join(file)):
 			DirAccess.remove_absolute(_folder().path_join(file))
 
@@ -276,12 +307,14 @@ func _on_answer(result: int, code: int, _headers: PackedStringArray, body: Packe
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_stop("no answer (%d, %d)" % [result, code])
 		return
-	var release := read_release(body.get_string_from_utf8(), _downloads)
+	var release := read_release(body.get_string_from_utf8(), _downloads, "apk" if Platform.installs_package() else "zip")
 	if release.is_empty():
 		_stop("unusable answer")
+		_clean()
 		return
 	if not is_newer(release.version as String, current()):
 		_stop("up to date")
+		_clean()
 		return
 	_request.queue_free()
 	_request = null
@@ -301,15 +334,24 @@ func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: 
 		return
 	_request.queue_free()
 	_request = null
+	_start_preparing()
+
+
+func _start_preparing() -> void:
 	step = Step.UNPACKING
 	_thread = Thread.new()
-	_thread.start(_prepare.bind(_folder(), _digest), Thread.PRIORITY_LOW)
+	_thread.start(_check_package.bind(_download_path(), _digest) if Platform.installs_package() else _prepare.bind(_folder(), _digest), Thread.PRIORITY_LOW)
 	set_process(true)
+
+
+## Runs in the background, like _prepare.
+static func _check_package(path: String, digest: String) -> String:
+	return "" if FileAccess.get_sha256(path) == digest else "wrong checksum"
 
 
 ## Runs in the background.
 static func _prepare(folder: String, digest: String) -> String:
-	var zip := folder.path_join("nowa.zip")
+	var zip := folder.path_join(ZIP)
 	if FileAccess.get_sha256(zip) != digest:
 		return "wrong checksum"
 	var problem := unpack(zip, folder)
@@ -321,8 +363,20 @@ func _process(delta: float) -> void:
 	if step == Step.UNPACKING and not _thread.is_alive():
 		var problem: String = _thread.wait_to_finish()
 		_thread = null
+		if problem != "" and _reusing:
+			_reusing = false
+			set_process(false)
+			_download()
+			return
 		if problem != "":
 			_stop(problem)
+			return
+		if Platform.installs_package():
+			step = Step.READY
+			set_process(false)
+			print("Update: %s is ready to install" % version)
+			installing.emit()
+			install()
 			return
 		_process_id = OS.create_process(_folder().path_join(EXE), ["--headless", "--", CHECK + version])
 		if _process_id <= 0:
@@ -356,7 +410,7 @@ func _end_check() -> void:
 
 func _exit_tree() -> void:
 	_abort()
-	if step == Step.READY:
+	if step == Step.READY and not Platform.installs_package():
 		# Asked before the swap, because Windows may follow the renamed file.
 		var exe := _exe()
 		var done := swap(_folder(), exe)

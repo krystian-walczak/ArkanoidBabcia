@@ -178,6 +178,9 @@ func open(kind: String, data: Dictionary = {}) -> void:
 				[["Zaktualizuj", "update_accept"], ["Później", "update_later"]])
 		"update_running":
 			_update_running()
+		"update_install":
+			_card("Nowa wersja jest pobrana!", 84, "Android zapyta, czy ją zainstalować.\nPotem otwórz grę jeszcze raz.",
+				[["Zainstaluj", "update_accept"], ["Później", "update_later"]])
 		"update_failed":
 			_card("Nie udało się", 84, "Gra działa dalej jak dotąd.", [["Jeszcze raz", "update_accept"], ["Później", "update_later"]]
 				if data.get("version", "") != "" else [["Graj dalej", "update_later"]])
@@ -283,7 +286,7 @@ func kind() -> String:
 func _update_running() -> void:
 	var box := _card("Aktualizacja gry", 84, "", [])
 	_add_progress(box)
-	var note := _label("Potem gra uruchomi się sama.", 46, TEXT)
+	var note := _label("Potem Android zapyta, czy zainstalować." if Platform.installs_package() else "Potem gra uruchomi się sama.", 46, TEXT)
 	box.add_child(note)
 	var stop := _button("Anuluj", "update_later", false)
 	stop.size_flags_horizontal = SIZE_SHRINK_CENTER

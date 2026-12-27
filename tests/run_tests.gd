@@ -70,6 +70,10 @@ func _updates() -> void:
 	var asset := {"name": "ArkanoidBabcia-1.2.0.zip", "browser_download_url": Updater.DOWNLOADS + "v1.2.0/ArkanoidBabcia-1.2.0.zip", "digest": "sha256:" + "a".repeat(64)}
 	var good := {"tag_name": "v1.2.0", "draft": false, "prerelease": false, "assets": [asset]}
 	_check(Updater.read_release(JSON.stringify(good)).get("version") == "1.2.0", "a good release is understood")
+	_check(Updater.read_release(JSON.stringify(good), Updater.DOWNLOADS, "apk").is_empty(), "Android ignores a release without a package")
+	var package := asset.merged({"name": "ArkanoidBabcia-1.2.0.apk", "browser_download_url": Updater.DOWNLOADS + "v1.2.0/ArkanoidBabcia-1.2.0.apk"}, true)
+	var both := JSON.stringify(good.merged({"assets": [asset, package]}, true))
+	_check(str(Updater.read_release(both, Updater.DOWNLOADS, "apk").get("url")).ends_with(".apk") and str(Updater.read_release(both).get("url")).ends_with(".zip"), "each system takes its own file")
 	for change: Dictionary in [{"tag_name": "nowa"}, {"tag_name": null}, {"draft": true}, {"prerelease": true}, {"assets": []}, {"assets": "x"}, {"assets": [3]},
 			{"assets": [asset.merged({"browser_download_url": "https://example.com/ArkanoidBabcia-1.2.0.zip"}, true)]},
 			{"assets": [asset.merged({"digest": null}, true)]}, {"assets": [asset.merged({"name": "inny.zip"}, true)]}]:

@@ -204,7 +204,7 @@ func _reach(size: String) -> void:
 				["photos", {"count": 128}], ["photos", {"step": PhotoImport.Step.DONE, "left_out": 3}], ["photos", {"step": PhotoImport.Step.NO_PHOTOS}],
 				["photos", {"step": PhotoImport.Step.FAILED, "count": 1, "a": 1}], ["difficulty", {}], ["pause", {}], ["lost", {}],
 				["reward", {"title": "Brawo, Babciu!", "caption": "Lato", "can_save": true}], ["reward", {"album": true, "can_save": true}],
-				["blocks", {"ids": ["glass", "wood"], "pages": 2}], ["blocks", {"intro": true, "ids": ["glass"]}], ["update", {}], ["update_failed", {"version": "2.0.0"}]]:
+				["blocks", {"ids": ["glass", "wood"], "pages": 2}], ["blocks", {"intro": true, "ids": ["glass"]}], ["update", {}], ["update_install", {}], ["update_failed", {"version": "2.0.0"}]]:
 			# "Tłusty wydruk" only lasts while playing: during a pause and in the settings opened from there.
 			if scale > 1.0 and (screen[0] not in ["pause", "settings"] or screen[1].has("difficulty")):
 				continue

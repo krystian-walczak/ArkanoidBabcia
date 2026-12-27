@@ -155,6 +155,7 @@ keeps lost lives lost; starting a new game puts the unfinished one into the tabl
 
 The user replaced "Fully offline" from the brief: the repository is public and the game updates itself from its releases, see `CLAUDE.md`.
 Photos are always copied by hand.
+Android updates itself as well: downloaded and checked by the game, installed by the system. Tested from start to finish in the emulator (Android 13).
 
 ## Android port (planned, asked for by the user)
 
@@ -167,7 +168,7 @@ Target: landscape, with the controller of handhelds such as the AYN Thor. Only i
 3. Android export: arm64, landscape, immersive, icons, signing key kept outside the repository:
    a test APK with a debug key builds and its contents were checked. An x86_64 build of the same code
    ran in the emulator (Android 13, 1920x1080): menus, touch, a virtual USB controller, Back, Home, screen off, unplugging, saves, photos in
-   the game's folder, saving a photo, the album. Not tested: the arm64 build itself, speed (the emulator reached about 20 FPS), sound. The final key is not made yet;
-   it must be kept safe, because an update with another key cannot be installed over the old version.
+   the game's folder, saving a photo, the album. Not tested: the arm64 build itself, speed (the emulator reached about 20 FPS), sound. The key of the test
+   versions stays for ever, so nobody has to uninstall. The user keeps it outside the repository; it must be kept safe, because an update with another key cannot be installed over the old version.
 4. First test on the device: A/B order, right screen, 120 Hz, sound delay, sleep and resume, saves.
 5. Photos: "Wybierz zdjęcia" in the settings copies a chosen folder into the game: done and tested in the emulator. An APK that contains real photos must never be published.

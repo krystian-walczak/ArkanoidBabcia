@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pretends to be GitHub for tests of the updater, only on this computer.
-## Run: godot --headless --path . --script res://tests/update_server.gd -- <port> <zip> <version> <mode> <seconds>
+## Run: godot --headless --path . --script res://tests/update_server.gd -- <port> <zip or apk> <version> <mode> <seconds>
 ## Modes: good, checksum (wrong one), cut (connection lost), garbage (no JSON)
 
 var _server := TCPServer.new()
@@ -30,7 +30,7 @@ func _answer(peer: StreamPeerTCP) -> void:
 	var body := FileAccess.get_file_as_bytes(_args[1])
 	if request.begins_with("GET /latest"):
 		var digest := "0".repeat(64) if _args[3] == "checksum" else FileAccess.get_sha256(_args[1])
-		var text := JSON.stringify({"tag_name": "v" + _args[2], "assets": [{"name": "ArkanoidBabcia-%s.zip" % _args[2], "digest": "sha256:" + digest,
+		var text := JSON.stringify({"tag_name": "v" + _args[2], "assets": [{"name": "ArkanoidBabcia-%s.%s" % [_args[2], _args[1].get_extension()], "digest": "sha256:" + digest,
 			"browser_download_url": "http://127.0.0.1:%s/new.zip" % _args[0]}]})
 		body = ("<html>?" if _args[3] == "garbage" else text).to_utf8_buffer()
 	peer.put_data(("HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % body.size()).to_utf8_buffer())
