@@ -143,6 +143,8 @@ func open(kind: String, data: Dictionary = {}) -> void:
 			_settings()
 		"blocks":
 			_blocks()
+		"photos":
+			_photos()
 		"difficulty":
 			_card("Poziom trudności", 84, "", [["Łatwy", "easy"], ["Normalny", "normal"], ["Trudny", "hard"]])
 		"pause":
@@ -260,16 +262,7 @@ func kind() -> String:
 
 func _update_running() -> void:
 	var box := _card("Aktualizacja gry", 84, "", [])
-	_status = _label("", 52, TEXT)
-	box.add_child(_status)
-	_progress = ProgressBar.new()
-	_progress.show_percentage = false
-	_progress.max_value = 1.0
-	_progress.step = 0.0
-	_progress.custom_minimum_size = Vector2(_px(1000), _px(60))
-	_progress.add_theme_stylebox_override("background", _box(Color("20263c"), Color("4a5370"), 0))
-	_progress.add_theme_stylebox_override("fill", _box(Color("ffd23f"), Color("fff8e8"), 0))
-	box.add_child(_progress)
+	_add_progress(box)
 	var note := _label("Potem gra uruchomi się sama.", 46, TEXT)
 	box.add_child(note)
 	var stop := _button("Anuluj", "update_later", false)
@@ -281,7 +274,7 @@ func _update_running() -> void:
 ## Between 0 and 1.
 func set_progress(value: float) -> void:
 	_progress.value = value
-	_status.text = "Pobieranie: %d%%" % int(value * 100.0) if value < 0.95 else "Jeszcze chwilka..."
+	_status.text = "%s: %d%%" % ["Skopiowano" if _kind == "photos" else "Pobieranie", int(value * 100.0)] if value < 0.95 else "Jeszcze chwilka..."
 
 
 func _card(title: String, title_size: int, message: String, buttons: Array) -> VBoxContainer:
@@ -339,6 +332,8 @@ func _settings() -> void:
 	if _data.has("swap_ab"):
 		# Only with a controller.
 		small.append(["Zamień A i B: %s" % ("tak" if _data.swap_ab else "nie"), "swap_ab"])
+	if _data.get("photos", false):
+		small.append(["Wybierz zdjęcia", "photos"])
 	for i in range(0, small.size(), 2):
 		_side_by_side(box, small.slice(i, i + 2))
 	lines.append(["Gotowe", "settings_done"])
@@ -353,6 +348,40 @@ func _settings() -> void:
 		version.grow_vertical = GROW_DIRECTION_BEGIN
 		version.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, _px(24))
 		_content.add_child(version)
+
+
+func _add_progress(box: VBoxContainer) -> void:
+	_status = _label("", 52, TEXT)
+	box.add_child(_status)
+	_progress = ProgressBar.new()
+	_progress.show_percentage = false
+	_progress.max_value = 1.0
+	_progress.step = 0.0
+	_progress.custom_minimum_size = Vector2(_px(1000), _px(60))
+	_progress.add_theme_stylebox_override("background", _box(Color("20263c"), Color("4a5370"), 0))
+	_progress.add_theme_stylebox_override("fill", _box(Color("ffd23f"), Color("fff8e8"), 0))
+	box.add_child(_progress)
+
+
+## Choosing a folder with photos: the question, the copying and the result.
+func _photos() -> void:
+	match _data.get("step", PhotoImport.Step.IDLE):
+		PhotoImport.Step.COPYING:
+			_add_progress(_card("Kopiuję zdjęcia...", 84, "To może chwilę potrwać.", []))
+		PhotoImport.Step.DONE:
+			var text := "Zdjęcia w grze: %d." % _data.get("count", 0)
+			if _data.get("left_out", 0) > 0:
+				text += "\nPominięte: %d. Gra nie otwiera plików HEIC." % _data.left_out
+			_card("Gotowe!", 84, text, [["Dobrze", "settings"]])
+		PhotoImport.Step.NO_PHOTOS:
+			_card("Brak zdjęć", 84, "W tym folderze nie ma zdjęć, które gra otworzy.\nPotrzebne są pliki JPG, PNG albo WebP.",
+				[["Wybierz inny folder", "photos_pick"], ["Wróć", "settings"]])
+		PhotoImport.Step.FAILED:
+			_card("Nie udało się", 84, "Dotychczasowe zdjęcia zostają bez zmian.", [["Jeszcze raz", "photos_pick"], ["Wróć", "settings"]])
+		_:
+			_card("Twoje zdjęcia", 84, "Wybierz folder ze zdjęciami. Gra zrobi ich kopię."
+				+ ("\nTeraz w grze: %s. Nowe je zastąpią." % Polish.photos(_data.count) if _data.get("count", 0) > 0 else ""),
+				[["Wybierz folder", "photos_pick"], ["Wróć", "settings"]])
 
 
 func _side_by_side(box: VBoxContainer, buttons: Array[Array]) -> void:

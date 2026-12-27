@@ -28,6 +28,11 @@ static func captures_mouse() -> bool:
 	return not mobile
 
 
+## The player chooses a folder and the game copies the photos, because nobody can reach the game's own folder.
+static func picks_photos() -> bool:
+	return mobile
+
+
 ## Where saved photos go. Godot writes shared files in a way that Android refuses in Pictures, but allows in Download.
 static func pictures_folder() -> String:
 	return OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS if mobile else OS.SYSTEM_DIR_PICTURES)

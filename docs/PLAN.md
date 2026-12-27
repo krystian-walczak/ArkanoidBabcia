@@ -162,4 +162,4 @@ Target: landscape, with the controller of handhelds such as the AYN Thor. Only i
    the game's folder, saving a photo, the album. Not tested: the arm64 build itself, speed (the emulator reached about 20 FPS), sound. The final key is not made yet;
    it must be kept safe, because an update with another key cannot be installed over the old version.
 4. First test on the device: A/B order, right screen, 120 Hz, sound delay, sleep and resume, saves.
-5. Photos: the player picks a folder once. Prototype first. An APK that contains real photos must never be published.
+5. Photos: "Wybierz zdjęcia" in the settings copies a chosen folder into the game: done and tested in the emulator. An APK that contains real photos must never be published.

@@ -46,6 +46,8 @@ var library: PhotoLibrary
 ## Tests set these to keep away from the real folders and the real wallpaper.
 var photo_folder := ""
 var pictures_folder := ""
+## Where the photos chosen on a handheld are copied to.
+var import_folder := ""
 var wallpaper_arguments: PackedStringArray = []
 var state := State.MENU
 var pause_on_focus_loss := true
@@ -123,6 +125,7 @@ var _level_pictures: Dictionary[int, ImageTexture] = {}
 ## Where the settings screen returns to.
 var _settings_from := State.MENU
 var _saving := -1
+var photo_import := PhotoImport.new()
 var _saving_result := {}
 ## The next line for the Game Master button.
 var _voice_test := 0
@@ -159,6 +162,10 @@ func _ready() -> void:
 		photo_folder = ProjectSettings.globalize_path("res://dev_photos") if OS.has_feature("editor") else _beside_exe("zdjecia")
 	if pictures_folder == "":
 		pictures_folder = Platform.pictures_folder()
+	if import_folder == "":
+		import_folder = _beside_exe("zdjecia")
+	if Platform.picks_photos():
+		PhotoImport.recover(import_folder)
 	library.open(photo_folder)
 	pad.swapped = save.swap_ab
 	Input.joy_connection_changed.connect(_on_pad_connected)
@@ -741,6 +748,9 @@ func _input(event: InputEvent) -> void:
 func _go_back() -> void:
 	if screens.kind() == "settings":
 		_on_chosen("settings_done")
+	elif screens.kind() == "photos":
+		if photo_import.step != PhotoImport.Step.COPYING:
+			_on_chosen("settings")
 	elif screens.kind() == "difficulty":
 		_on_chosen("settings")
 	elif state == State.PLAYING:
@@ -845,6 +855,8 @@ func _open_settings() -> void:
 		# Another difficulty restarts the level, so it cannot be changed during a pause.
 		"difficulty": DIFFICULTIES[save.difficulty] if _settings_from == State.MENU else "",
 		"version": updater.describe()}
+	# Other photos during a level would change the one behind the bricks.
+	data.photos = Platform.picks_photos() and _settings_from == State.MENU
 	if pad.active or not Input.get_connected_joypads().is_empty():
 		data.swap_ab = save.swap_ab
 	screens.open("settings", data)
@@ -872,6 +884,7 @@ func _process(delta: float) -> void:
 		if state == State.ALBUM and not _album_photo:
 			_open_album()
 	_finish_saving()
+	_watch_import()
 	_update_photo(minf(delta, MAX_FRAME))
 	_watch_speed(delta)
 	_update_hud()
@@ -1147,6 +1160,10 @@ func _on_chosen(action: String) -> void:
 		"settings":
 			_settings_from = state
 			_open_settings()
+		"photos":
+			_open_photos(PhotoImport.Step.IDLE)
+		"photos_pick":
+			DisplayServer.file_dialog_show("Wybierz folder ze zdjęciami", "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_DIR, [], _on_folder_picked)
 		"settings_done":
 			_set_state(_settings_from)
 		"quieter", "louder":
@@ -1284,6 +1301,36 @@ func _start_saving(wallpaper: bool) -> void:
 			_saving_result = PhotoExport.save_copy(library.original(id), pictures_folder, Platform.pictures_name()))
 
 
+func _open_photos(step: PhotoImport.Step) -> void:
+	screens.open("photos", {"step": step, "count": library.files.size(), "left_out": photo_import.left_out})
+
+
+func _on_folder_picked(ok: bool, paths: PackedStringArray, _filter: int) -> void:
+	if not ok or paths.is_empty() or screens.kind() != "photos" or photo_import.step == PhotoImport.Step.COPYING:
+		return
+	photo_import.start(paths[0], import_folder)
+	_open_photos(photo_import.step)
+
+
+func _watch_import() -> void:
+	if photo_import.step != PhotoImport.Step.COPYING:
+		return
+	if screens.kind() == "photos":
+		screens.set_progress(photo_import.progress())
+	if not photo_import.poll():
+		return
+	if photo_import.step == PhotoImport.Step.DONE:
+		library.finish()
+		photo_import.accept()
+	if photo_import.step == PhotoImport.Step.DONE:
+		photo_folder = import_folder
+		library.open(photo_folder)
+		_album_page = 0
+		_show_photo(library.photo_for(_photo_index()), library.effect_for(_photo_index()))
+	sfx.play("good" if photo_import.step == PhotoImport.Step.DONE else "bad")
+	_open_photos(photo_import.step)
+
+
 func _finish_saving() -> void:
 	if _saving != -1 and WorkerThreadPool.is_task_completed(_saving):
 		WorkerThreadPool.wait_for_task_completion(_saving)
@@ -1295,6 +1342,7 @@ func _finish_saving() -> void:
 func _exit_tree() -> void:
 	if _saving != -1:
 		WorkerThreadPool.wait_for_task_completion(_saving)
+	photo_import.cancel()
 	library.finish()
 
 

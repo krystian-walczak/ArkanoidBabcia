@@ -3,6 +3,10 @@ extends RefCounted
 ## Polish plural forms: 1 życie, 2 życia, 5 żyć.
 
 
+static func photos(n: int) -> String:
+	return plural(n, "zdjęcie", "zdjęcia", "zdjęć")
+
+
 static func plural(n: int, one: String, few: String, many: String) -> String:
 	if n == 1:
 		return "%d %s" % [n, one]

@@ -182,6 +182,9 @@ so they never touch the real Pictures folder or wallpaper.
   platform-tools. arm64 only, no permissions. Signing keys never go into the repository. Raise `version/code` for every APK given away.
 - `game/platform.gd` is the only place that asks which system this is: updater, window, wallpaper, mouse capture and the folder for photos,
   `tuning.cfg` and `gamemaster.txt`. Try the Android branch on Windows with `-- --mobile` (development only).
+- `photos/photo_import.gd` (Android only): "Wybierz zdjęcia" in the settings opens the system's folder picker and copies the photos into
+  `user://zdjecia`. Copies go to `zdjecia_nowe` first and replace the old ones only when complete; `recover()` cleans up at the start.
+  Godot cannot list a folder chosen there, so `list()` asks Android through `JavaClassWrapper`. HEIC is not supported.
 - `game/gamepad.gd` holds the state of the controller, `main._pad_event` acts on it. All face and shoulder buttons fire; in menus A chooses
   and B goes back (`save.swap_ab` swaps them, for handhelds that report them the other way round). Triggers are not used.
 - Buttons in `ui/screens.gd` register in `_actions` and get the focus only while the controller is in use. `Screens._first_action` says where

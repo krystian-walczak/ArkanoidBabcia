@@ -200,7 +200,9 @@ func _reach(size: String) -> void:
 		for screen: Array in [["menu", {}], ["modes", {"done": 30, "open": true}], ["modes", {"done": 3}], ["board", runs], ["name", {"score": 5}],
 				["new_run", {"mode": "endless"}], ["levels", null], ["album", {"pictures": pictures, "pages": 3}],
 				["settings", {"volume": 3, "difficulty": "Normalny", "graphics": "automatyczna", "swap_ab": false, "version": "Wersja 1.3.1"}],
-				["settings", {"volume": 3, "graphics": "prosta"}], ["settings", {"volume": 0, "graphics": "automatyczna", "swap_ab": true}], ["settings", {"volume": 3, "difficulty": "Normalny", "graphics": "automatyczna", "swap_ab": true, "window": false}], ["difficulty", {}], ["pause", {}], ["lost", {}],
+				["settings", {"volume": 3, "graphics": "prosta"}], ["settings", {"volume": 0, "graphics": "automatyczna", "swap_ab": true}], ["settings", {"volume": 3, "difficulty": "Normalny", "graphics": "automatyczna", "swap_ab": true, "window": false}], ["settings", {"volume": 3, "difficulty": "Normalny", "graphics": "automatyczna", "swap_ab": true, "window": false, "photos": true, "version": "1"}],
+				["photos", {"count": 128}], ["photos", {"step": PhotoImport.Step.DONE, "left_out": 3}], ["photos", {"step": PhotoImport.Step.NO_PHOTOS}],
+				["photos", {"step": PhotoImport.Step.FAILED, "count": 1, "a": 1}], ["difficulty", {}], ["pause", {}], ["lost", {}],
 				["reward", {"title": "Brawo, Babciu!", "caption": "Lato", "can_save": true}], ["reward", {"album": true, "can_save": true}],
 				["blocks", {"ids": ["glass", "wood"], "pages": 2}], ["blocks", {"intro": true, "ids": ["glass"]}], ["update", {}], ["update_failed", {"version": "2.0.0"}]]:
 			# "Tłusty wydruk" only lasts while playing: during a pause and in the settings opened from there.

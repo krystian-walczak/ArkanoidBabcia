@@ -24,6 +24,11 @@ func _init(placeholder: Image) -> void:
 
 
 func open(p_folder: String) -> void:
+	# The numbers mean other photos now.
+	finish()
+	_results.clear()
+	_textures.clear()
+	_damaged.clear()
 	folder = p_folder
 	files = PhotoFiles.list(folder)
 	_captions = PhotoFiles.captions(folder)

@@ -5,6 +5,7 @@ extends SceneTree
 var _failures := 0
 var _main: Node
 var _out := ""
+var _photos := ""
 
 
 func _initialize() -> void:
@@ -26,6 +27,9 @@ func _run() -> void:
 	saved.path = _main.save.path
 	saved.fullscreen = false
 	saved.save_game()
+	_photos = ProjectSettings.globalize_path("user://platform_test_%d" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(_photos)
+	_main.import_folder = _photos.path_join("zdjecia")
 	if args.size() == 2:
 		_out = args[0]
 	root.add_child(_main)
@@ -95,10 +99,97 @@ func _run() -> void:
 	_back()
 	_back()
 	_check(_main.screens.kind() == "menu", "Back leaves the album step by step")
+	await _import()
 	DirAccess.remove_absolute(_main.save.path)
 	DirAccess.remove_absolute(_main.save.path + ".bak")
 	print("PLATFORM TEST PASSED" if _failures == 0 else "PLATFORM TEST FAILED")
 	quit(mini(_failures, 1))
+
+
+## The chosen folder is an ordinary one here. Only Android itself can show its folder picker and its kind of address.
+func _import() -> void:
+	var target: String = _main.import_folder
+	var source := _photos.path_join("wybrane")
+	DirAccess.make_dir_recursive_absolute(source)
+	var image := Image.create_empty(64, 36, false, Image.FORMAT_RGB8)
+	image.fill(Color.RED)
+	image.save_jpg(source.path_join("2 Żółw.jpg"))
+	image.save_png(source.path_join("1.PNG"))
+	_write(source.path_join("podpisy.txt"), "1.PNG = Gęś")
+	_write(source.path_join("IMG_1.HEIC"), "x")
+	_write(source.path_join("notatki.doc"), "x")
+	_main._on_chosen("settings")
+	_check(_has("photos"), "the settings offer to choose photos")
+	_main._on_chosen("photos")
+	_check(_has("photos_pick") and _has("settings"), "the question comes first")
+	_main._on_folder_picked(false, [], 0)
+	_check(Polish.photos(1) == "1 zdjęcie" and Polish.photos(3) == "3 zdjęcia" and Polish.photos(8) == "8 zdjęć", "photos are counted in good Polish")
+	_check(_main.screens.kind() == "photos" and not DirAccess.dir_exists_absolute(target), "leaving the picker changes nothing")
+	await _pick(source)
+	_check(_main.photo_import.step == PhotoImport.Step.DONE and _main.library.files == (["1.PNG", "2 Żółw.jpg"] as Array[String]), "the photos are in the game")
+	_check(_main.library.caption(0) == "Gęś" and _main.photo_import.left_out == 1, "with captions, and HEIC is mentioned")
+	_check(DirAccess.get_files_at(target).size() == 3 and DirAccess.get_files_at(source).size() == 5, "nothing else is copied, the source stays")
+	_check(FileAccess.get_sha256(target.path_join("1.PNG")) == FileAccess.get_sha256(source.path_join("1.PNG")), "the copies are exact")
+	_check(DirAccess.get_directories_at(_photos).size() == 2, "no helper folder is left")
+	_back()
+	_check(_main.screens.kind() == "settings", "Back returns to the settings")
+	_main._on_chosen("photos")
+	var empty := _photos.path_join("puste")
+	DirAccess.make_dir_recursive_absolute(empty)
+	await _pick(empty)
+	_check(_main.photo_import.step == PhotoImport.Step.NO_PHOTOS and _main.library.files.size() == 2, "a folder without photos keeps the old ones")
+	# A photo that is listed but cannot be read.
+	_main.photo_import.start(source, target)
+	_main.photo_import.cancel()
+	_check(DirAccess.get_files_at(target).size() == 3, "an interrupted copy keeps the old ones")
+	_main.photo_import.start(source, target)
+	_main._open_photos(PhotoImport.Step.COPYING)
+	WorkerThreadPool.wait_for_task_completion(_main.photo_import._task)
+	_main.photo_import._files.append({"name": "brak.jpg", "path": source.path_join("brak.jpg"), "size": 1})
+	_main.photo_import._task = WorkerThreadPool.add_task(func() -> void: _main.photo_import._ok = _main.photo_import._copy_all())
+	await _until_copied()
+	_check(_main.photo_import.step == PhotoImport.Step.FAILED and DirAccess.get_files_at(target).size() == 3
+		and _main.library.files.size() == 2 and _has("photos_pick"), "an unreadable photo keeps the old ones")
+	DirAccess.remove_absolute(source.path_join("2 Żółw.jpg"))
+	await _pick(source)
+	_check(_main.library.files == (["1.PNG"] as Array[String]), "another choice takes the place of the first")
+	DirAccess.rename_absolute(target, target + PhotoImport.OLD)
+	DirAccess.make_dir_recursive_absolute(target + PhotoImport.NEW)
+	PhotoImport.recover(target)
+	_check(DirAccess.get_files_at(target).size() == 2 and DirAccess.get_directories_at(_photos).size() == 3, "a crash in the middle is put right")
+	_main._on_chosen("menu")
+	_main._on_chosen("continue")
+	_main._set_state(2)
+	_main._on_chosen("settings")
+	_check(not _has("photos"), "photos cannot be changed during a level")
+	for folder: String in [source, empty, target]:
+		for file in DirAccess.get_files_at(folder):
+			DirAccess.remove_absolute(folder.path_join(file))
+		DirAccess.remove_absolute(folder)
+	DirAccess.remove_absolute(_photos)
+
+
+func _pick(folder: String) -> void:
+	_main._on_folder_picked(true, [folder], 0)
+	if _main.photo_import.step == PhotoImport.Step.COPYING:
+		_main.screens.set_progress(0.5)
+		_check(_main.screens._status.text == "Skopiowano: 50%", "the progress is shown")
+		_back()
+		_check(_main.screens.kind() == "photos", "Back does not leave the copying")
+	await _until_copied()
+
+
+func _until_copied() -> void:
+	for i in 600:
+		if _main.photo_import.step != PhotoImport.Step.COPYING:
+			break
+		await process_frame
+	await _frames(2)
+
+
+func _write(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
 
 
 func _back() -> void:
