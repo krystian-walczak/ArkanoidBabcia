@@ -7,7 +7,7 @@ const FOLDER := "ArkanoidBabcia"
 
 
 ## Copies the original file without ever overwriting another one.
-static func save_copy(source: String, pictures: String) -> Dictionary:
+static func save_copy(source: String, pictures: String, place: String = "Obrazy") -> Dictionary:
 	var failed := {"ok": false, "text": "Nie udało się zapisać zdjęcia. Spróbuj jeszcze raz."}
 	if source.is_empty() or pictures.is_empty():
 		return failed
@@ -19,12 +19,12 @@ static func save_copy(source: String, pictures: String) -> Dictionary:
 	var n := 2
 	while FileAccess.file_exists(target):
 		if FileAccess.get_sha256(target) == FileAccess.get_sha256(source):
-			return {"ok": true, "text": "To zdjęcie jest już zapisane w folderze Obrazy."}
+			return {"ok": true, "text": "To zdjęcie jest już zapisane w folderze %s." % place}
 		target = folder.path_join("%s (%d).%s" % [name.get_basename(), n, name.get_extension()])
 		n += 1
 	if DirAccess.copy_absolute(source, target) != OK or not FileAccess.file_exists(target):
 		return failed
-	return {"ok": true, "text": "Zdjęcie zapisane w folderze Obrazy!"}
+	return {"ok": true, "text": "Zdjęcie zapisane w folderze %s!" % place}
 
 
 ## Saves a permanent copy sized for the screen and hands it to the wallpaper helper.

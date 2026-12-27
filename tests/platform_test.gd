@@ -15,7 +15,9 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	_check(Platform.updates_itself() and Platform.has_window() and Platform.sets_wallpaper() and Platform.captures_mouse()
 		and Platform.files_folder() == OS.get_executable_path().get_base_dir(), "Windows can do everything")
+	_check(Platform.pictures_folder() == OS.get_system_dir(OS.SYSTEM_DIR_PICTURES) and Platform.pictures_name() == "Obrazy", "Windows saves photos to Pictures")
 	Platform.mobile = true
+	_check(Platform.pictures_folder() == OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS) and Platform.pictures_name() == "Pobrane", "Android saves them to Download")
 	_main = load("res://game/main.tscn").instantiate()
 	_main.show_intros = false
 	_main.pause_on_focus_loss = false

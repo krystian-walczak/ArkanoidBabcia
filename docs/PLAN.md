@@ -154,9 +154,12 @@ Target: landscape, with the controller of handhelds such as the AYN Thor. Only i
 
 1. Controller support, developed on Windows: done, tested with simulated input only, not yet with a real controller.
 2. Windows-only parts (updater, wallpaper helper, full screen, files beside the .exe) behind one switch: done, `game/platform.gd`.
-   Android's Back and the pause when the app is left are handled too. Tested on Windows only. Saving a photo to Pictures is untested on Android.
+   Android's Back and the pause when the app is left are handled too. Photos are saved to Download on Android,
+   because Godot cannot write to Pictures there.
 3. Android export: arm64, landscape, immersive, icons, signing key kept outside the repository:
-   a test APK with a debug key builds and its contents were checked. It has not run on any Android device yet. The final key is not made yet;
+   a test APK with a debug key builds and its contents were checked. An x86_64 build of the same code
+   ran in the emulator (Android 13, 1920x1080): menus, touch, a virtual USB controller, Back, Home, screen off, unplugging, saves, photos in
+   the game's folder, saving a photo, the album. Not tested: the arm64 build itself, speed (the emulator reached about 20 FPS), sound. The final key is not made yet;
    it must be kept safe, because an update with another key cannot be installed over the old version.
 4. First test on the device: A/B order, right screen, 120 Hz, sound delay, sleep and resume, saves.
 5. Photos: the player picks a folder once. Prototype first. An APK that contains real photos must never be published.

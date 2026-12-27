@@ -158,7 +158,7 @@ func _ready() -> void:
 		# Development never touches the real folder.
 		photo_folder = ProjectSettings.globalize_path("res://dev_photos") if OS.has_feature("editor") else _beside_exe("zdjecia")
 	if pictures_folder == "":
-		pictures_folder = OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+		pictures_folder = Platform.pictures_folder()
 	library.open(photo_folder)
 	pad.swapped = save.swap_ab
 	Input.joy_connection_changed.connect(_on_pad_connected)
@@ -1281,7 +1281,7 @@ func _start_saving(wallpaper: bool) -> void:
 			_saving_result = PhotoExport.set_wallpaper(library.composed(id, screen), helper,
 				ProjectSettings.globalize_path("user://tapeta"), wallpaper_arguments)
 		else:
-			_saving_result = PhotoExport.save_copy(library.original(id), pictures_folder))
+			_saving_result = PhotoExport.save_copy(library.original(id), pictures_folder, Platform.pictures_name()))
 
 
 func _finish_saving() -> void:
