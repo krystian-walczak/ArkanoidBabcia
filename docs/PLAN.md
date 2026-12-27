@@ -45,7 +45,6 @@ Decisions:
   balls (radius 17, 15 s) and fat print. The face is invented, the window and folder are our own drawings inspired by the old icons.
 - After the first test on a real AYN Thor: the game fills nearly square screens (its second screen, 1240x1080, showed 640x360 before)
   and menus are up to 25% larger there. Nine new bad power-ups. The share of bad capsules is unchanged. Ebony became mahogany.
-  Still to do: record the ten voice lines in `VoiceLines.NOT_RECORDED`, which needs eSpeak NG.
 - Robot voice: eSpeak NG 1.52.0 (GPLv3, which does not cover its output), only on the development PC. The WAV files are
   in the repo. Light ring modulation, echo and coarse steps. Other sounds are 6 dB quieter during speech.
   "Wielka reakcja!" is said once, at the tenth reaction. The voice follows the main volume.

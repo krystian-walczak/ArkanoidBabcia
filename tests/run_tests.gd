@@ -287,7 +287,7 @@ func _voices() -> void:
 			peak = maxi(peak, value)
 			energy += pow(value / 32768.0, 2.0)
 		var loud := sqrt(energy / (wav.data.size() / 2))
-		_check(wav.get_length() > 0.25 and wav.get_length() <= VoiceLines.MAX_SECONDS, "voice %s is %.2f s long" % [id, wav.get_length()])
+		_check(wav.get_length() > 0.25 and wav.get_length() <= VoiceLines.max_seconds(id), "voice %s is %.2f s long" % [id, wav.get_length()])
 		_check(peak > 20000 and peak < 32000 and loud > 0.1, "voice %s: peak %d, loudness %.2f" % [id, peak, loud])
 		_check(not known.has(wav.data.hex_encode().md5_text()), "voice %s is a copy" % id)
 		known[wav.data.hex_encode().md5_text()] = true

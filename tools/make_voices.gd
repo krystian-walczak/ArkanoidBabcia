@@ -5,8 +5,8 @@ extends SceneTree
 
 const ESPEAK := "C:/Program Files/eSpeak NG/espeak-ng.exe"
 const RATE := 22050
-## Longest finished line. A longer one is spoken again, faster.
-const TARGET := 1.12
+## A line that comes closer than this to its longest time is spoken again, faster.
+const RESERVE := 0.08
 const GAP := 0.012
 ## eSpeak pitch and the frequency of the ring modulator: bright and quick, or low and gloomy.
 const CHEERFUL := {"pitch": 62, "speed": 165, "ring": 70.0, "bend": 1.06}
@@ -37,7 +37,7 @@ func _initialize() -> void:
 				print("FAILED: %s %s" % [id, output])
 				break
 			samples = _trim(_read(temp))
-			if samples.size() / float(RATE) / float(style.bend) <= TARGET:
+			if samples.size() / float(RATE) / float(style.bend) <= VoiceLines.max_seconds(id) - RESERVE:
 				break
 			speed += 8
 		if samples.is_empty():

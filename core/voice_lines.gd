@@ -16,13 +16,18 @@ const TEXT: Dictionary[String, String] = {
 	"foerter": "Foerter!",
 	"chain": "Wielka reakcja!"}
 const MAX_SECONDS := 1.2
+## A long sentence that would be hard to understand in that time.
+const LONG: Dictionary[String, float] = {"sleepless": 1.6}
 ## Lines without a file yet: the game stays silent for them. Run tools/make_voices.gd, then empty this list.
-const NOT_RECORDED: Array[String] = ["mahogany", "drunk", "hiccup", "draught", "shy", "paddle_fast", "paddle_slow",
-	"crooked", "papers", "sleepless"]
+const NOT_RECORDED: Array[String] = []
 
 
 static func file(id: String) -> String:
 	return "res://assets/voices/%s.wav" % id
+
+
+static func max_seconds(id: String) -> float:
+	return LONG.get(id, MAX_SECONDS)
 
 
 static func cheerful(id: String) -> bool:
