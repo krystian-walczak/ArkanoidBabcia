@@ -694,8 +694,34 @@ func _unhandled_input(event: InputEvent) -> void:
 func _toggle_fullscreen() -> void:
 	var w := get_window()
 	save.fullscreen = w.mode == Window.MODE_WINDOWED
-	w.mode = Window.MODE_EXCLUSIVE_FULLSCREEN if save.fullscreen else Window.MODE_WINDOWED
+	if save.fullscreen:
+		w.mode = Window.MODE_EXCLUSIVE_FULLSCREEN
+	else:
+		_open_window()
 	save.save_game()
+
+
+## A window in the middle of the screen, as large as the whole steps of the game picture allow.
+func _open_window() -> void:
+	get_window().mode = Window.MODE_WINDOWED
+	var frame := DisplayServer.window_get_size_with_decorations() - DisplayServer.window_get_size()
+	var screen := DisplayServer.window_get_current_screen()
+	var area := DisplayServer.screen_get_usable_rect(screen)
+	var factor := _window_factor(area.size - frame)
+	if factor < 2:
+		# On a small laptop the taskbar may cover the edge below the paddle. That is better than a tiny game.
+		area = Rect2i(DisplayServer.screen_get_position(screen), DisplayServer.screen_get_size(screen))
+		factor = _window_factor(area.size - frame)
+	if factor < 1:
+		return
+	var inside := Vector2i(GAME_SIZE) * factor
+	var corner := DisplayServer.window_get_position() - DisplayServer.window_get_position_with_decorations()
+	get_window().size = inside
+	get_window().position = area.position + (area.size - frame - inside) / 2 + corner
+
+
+func _window_factor(free: Vector2i) -> int:
+	return floori(minf(free.x / GAME_SIZE.x, free.y / GAME_SIZE.y))
 
 
 ## The window starts in full screen, so only the other choice needs a change.
@@ -706,7 +732,7 @@ func _apply_settings() -> void:
 	if not save.vsync:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	if not save.fullscreen:
-		get_window().mode = Window.MODE_WINDOWED
+		_open_window()
 
 
 func _open_settings() -> void:
@@ -892,6 +918,9 @@ func _update_photo(dt: float) -> void:
 	view.visible = not won
 	# With simple graphics the winning photo clears in the small picture, and the sharp one takes over at the end.
 	var game_on := not won or (simple and state == State.WINNING and _clarity < SHARP_FROM)
+	if _small_wide != (won and game_on):
+		_small_wide = won and game_on
+		_place_game_picture()
 	if simple and won and not game_on:
 		_photo_material.set_shader_parameter("clarity", 1.0)
 	_game_picture.visible = game_on
@@ -918,9 +947,6 @@ func _update_hud() -> void:
 		screens.set_message("↔ Odwrócone sterowanie! %d" % ceili(sim.effects.reversed), false)
 	else:
 		# The name of the picture is shown until the first launch.
-	if _small_wide != (won and game_on):
-		_small_wide = won and game_on
-		_place_game_picture()
 		var title := sim.level.title if not sandboxing and state == State.PLAYING and sim.has_stuck_ball() and sim.left == sim.total_bricks else ""
 		screens.set_message(_message if _message_time > 0.0 else title, _message_good or _message_time <= 0.0, _message_large and _message_time > 0.0)
 	if gm.visible:

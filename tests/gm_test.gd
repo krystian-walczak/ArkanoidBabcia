@@ -113,6 +113,15 @@ func _run() -> void:
 	_main._on_chosen("graphics")
 	await _frames(2)
 	_check(_main.save.graphics == "simple" and _main.simple and not _main._photo.visible and _main.screens._hint.get_viewport() == _main._game_viewport, "simple graphics are applied")
+	var state_before: int = _main.state
+	_main.state = 4
+	_main._clarity = 0.3
+	_main._update_photo(0.01)
+	_check(_main._game_picture.size == Vector2(_main.get_window().size) and _main._small_photo.size.is_equal_approx(Vector2(640, 360)) and not _main._border.visible, "the winning photo fills the window with simple graphics")
+	_main.state = state_before
+	_main._update_photo(0.01)
+	_check(_main._game_picture.size == _main._game_rect.size and _main._border.visible, "the game goes back into its frame")
+	_check(_main._window_factor(Vector2i(1350, 689)) == 1 and _main._window_factor(Vector2i(1350, 729)) == 2 and _main._window_factor(Vector2i(3782, 1986)) == 5, "a window shows whole steps of the game picture")
 	_main._on_chosen("graphics")
 	await _frames(2)
 	_check(_main.save.graphics == "auto" and not _main.simple and _main._game_picture.material == _main._blend, "full graphics come back")

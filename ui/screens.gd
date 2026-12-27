@@ -56,6 +56,11 @@ func layout(window: Vector2, p_game_rect: Rect2) -> void:
 	_hint.theme = theme
 	_message.theme = theme
 	var unit := game_rect.size.x / 640.0
+	# Font sizes first: a label is never smaller than its text, so the old font would keep it too tall.
+	_message.add_theme_font_size_override("font_size", _fs(96 if _large else 64))
+	for label: Label in [_level_label, _score_label]:
+		# Little room next to the icons.
+		label.add_theme_font_size_override("font_size", _px(46 * minf(_text_scale, 1.15)))
 	var strip := Vector2(200, 24) * unit
 	_level_label.position = game_rect.position + Vector2(10, 0) * unit
 	_level_label.size = strip
@@ -65,10 +70,6 @@ func layout(window: Vector2, p_game_rect: Rect2) -> void:
 	_hint.size = Vector2(640, 40) * unit
 	_message.position = game_rect.position + Vector2(0, 208) * unit
 	_message.size = Vector2(640, 34) * unit
-	_message.add_theme_font_size_override("font_size", _fs(96 if _large else 64))
-	for label: Label in [_level_label, _score_label]:
-		# Little room next to the icons.
-		label.add_theme_font_size_override("font_size", _px(46 * minf(_text_scale, 1.15)))
 	open(_kind, _data)
 
 
