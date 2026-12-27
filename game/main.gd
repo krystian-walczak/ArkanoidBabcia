@@ -82,6 +82,8 @@ var _small_picture := TextureRect.new()
 var _small_texts := Node2D.new()
 var _small_drawn := Vector2(-1, -1)
 var _small_wait := 0.0
+## The winning photo fills the whole window, also with simple graphics.
+var _small_wide := false
 var _slow_time := 0.0
 var _gm_tag := Label.new()
 ## For the developer texts. The game has its own font, see _pixel_font().
@@ -395,16 +397,11 @@ func _layout() -> void:
 	var window := Vector2(get_window().size)
 	var factor := maxf(1.0, floorf(minf(window.x / GAME_SIZE.x, window.y / GAME_SIZE.y)))
 	_game_rect = Rect2(((window - GAME_SIZE * factor) * 0.5).floor(), GAME_SIZE * factor)
-	_game_picture.position = _game_rect.position
-	_game_picture.size = _game_rect.size
 	_weather_picture.position = Vector2.ZERO if simple else _game_rect.position
 	_weather_picture.size = GAME_SIZE if simple else _game_rect.size
-	# The same part of the photo as in the full picture.
-	_small_photo.position = -_game_rect.position / factor
-	_small_photo.size = window / factor
 	_small_texts.scale = Vector2.ONE / factor
 	_small_texts.position = -_game_rect.position / factor
-	_refresh_small_photo()
+	_place_game_picture()
 	_place_photo()
 	_gm_tag.add_theme_font_override("font", _font)
 	_gm_tag.add_theme_font_size_override("font_size", maxi(12, roundi(22 * window.y / 1080.0)))
@@ -416,6 +413,17 @@ func _layout() -> void:
 	if state == State.ALBUM and not _album_photo:
 		_open_album()
 	_border.queue_redraw()
+
+
+func _place_game_picture() -> void:
+	var window := Vector2(get_window().size)
+	var part := Rect2(Vector2.ZERO, window) if _small_wide else _game_rect
+	_game_picture.position = part.position
+	_game_picture.size = part.size
+	# The same part of the photo as in the full picture.
+	_small_photo.position = -part.position * GAME_SIZE / part.size
+	_small_photo.size = window * GAME_SIZE / part.size
+	_refresh_small_photo()
 
 
 ## Checkered bevelled border around the playfield on screens that are not a multiple of 640x360.
@@ -888,7 +896,7 @@ func _update_photo(dt: float) -> void:
 		_photo_material.set_shader_parameter("clarity", 1.0)
 	_game_picture.visible = game_on
 	_game_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if game_on else SubViewport.UPDATE_DISABLED
-	_border.visible = game_on
+	_border.visible = not won
 	_photo.visible = _photo_ready and not (simple and game_on)
 	if simple:
 		_small_picture.visible = _photo_ready
@@ -910,6 +918,9 @@ func _update_hud() -> void:
 		screens.set_message("↔ Odwrócone sterowanie! %d" % ceili(sim.effects.reversed), false)
 	else:
 		# The name of the picture is shown until the first launch.
+	if _small_wide != (won and game_on):
+		_small_wide = won and game_on
+		_place_game_picture()
 		var title := sim.level.title if not sandboxing and state == State.PLAYING and sim.has_stuck_ball() and sim.left == sim.total_bricks else ""
 		screens.set_message(_message if _message_time > 0.0 else title, _message_good or _message_time <= 0.0, _message_large and _message_time > 0.0)
 	if gm.visible:

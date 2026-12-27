@@ -99,6 +99,7 @@ scale with nearest filtering, native-resolution UI.
 
 - Grandma's laptop drew without a graphics driver ("Microsoft Basic Render Driver"), so the processor fills every pixel.
   `main.simple` draws the hidden photo at 640x360, only when it changes, inside the game viewport, which is then copied to the screen once.
+  The winning photo uses the same small picture, stretched over the whole window (`_small_wide`), until the sharp one takes over.
 - "Grafika" in the settings: automatic, full, simple (`save.graphics`). Automatic uses the adapter name (`SOFTWARE_ADAPTERS`) and
   switches after `slow_frame_time` seconds of slow frames. "Simple graphics" in the F1 panel switches it for a test.
 - Picture and speed tests use the full look, or the simple one with the environment variable `GRAPHICS=simple`. Check both after a change.
