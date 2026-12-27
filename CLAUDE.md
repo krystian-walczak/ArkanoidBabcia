@@ -18,7 +18,8 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
 - The game works offline. The only networking code is `game/updater.gd`, which the user asked for: it reads the public GitHub
   releases and downloads a newer version. Never add telemetry, accounts or anything that sends data about the player.
 - The repository is public, history included. Before every push check that it holds no photos, private data or secrets.
-- Windows only, portable: unzip and run. No installer, no admin rights.
+- Windows, portable: unzip and run. No installer, no admin rights. An Android version for handhelds with a controller is in progress,
+  see `docs/PLAN.md`. It must not change anything on Windows.
 - No background music, sound effects only.
 - Original art and sound only. Nothing copied from Arkanoid or Sega games.
 - No RigidBody2D, physics materials or engine-driven bounces.
@@ -38,6 +39,7 @@ for an elderly player, 3. the reveal feels like a reward, 4. authentic 16-bit lo
     & $godot --headless --path . --script res://tests/arena_test.gd      # shrinking arena
     & $godot --path . --script res://tests/block_screens.gd -- C:/some/folder 1920x1080   # materials, cards, chains
     & $godot --headless --path . --script res://tests/gm_test.gd          # real scene, keys, mouse, Game Master
+    & $godot --headless --path . --script res://tests/platform_test.gd    # the Android branch, simulated on Windows
     & $godot --headless --path . --script res://tests/pad_test.gd         # controller; with a window and "-- C:/folder 1920x1080" also pictures
     & $godot --headless --path . --script res://tools/make_dev_photos.gd   # fill dev_photos/ (not in Git)
     & $godot --headless --path . --script res://tests/photo_test.gd       # photos, saving, Album; needs a build first
@@ -175,6 +177,8 @@ so they never touch the real Pictures folder or wallpaper.
 - Simulation uses floats; snap to pixels only when drawing.
 - No magic gameplay numbers in code: they go in `core/tuning.gd`. An `@export_range` value there
   gets a Game Master slider automatically.
+- `game/platform.gd` is the only place that asks which system this is: updater, window, wallpaper, mouse capture and the folder for photos,
+  `tuning.cfg` and `gamemaster.txt`. Try the Android branch on Windows with `-- --mobile` (development only).
 - `game/gamepad.gd` holds the state of the controller, `main._pad_event` acts on it. All face and shoulder buttons fire; in menus A chooses
   and B goes back (`save.swap_ab` swaps them, for handhelds that report them the other way round). Triggers are not used.
 - Buttons in `ui/screens.gd` register in `_actions` and get the focus only while the controller is in use. `Screens._first_action` says where

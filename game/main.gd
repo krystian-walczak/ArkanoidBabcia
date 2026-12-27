@@ -18,6 +18,8 @@ const UPDATE_CLICK_DELAY := 600
 const NAME_CLICK_DELAY := 600
 ## The controller has no pointer, so a button pressed for the game could hit a new screen at once.
 const PAD_DELAY := 600
+## Some handhelds send Android's Back together with a button of the controller. Only the button counts then.
+const BACK_AFTER_PAD := 300
 ## This much mouse movement in pixels ends the use of the controller.
 const MOUSE_WAKE := 24.0
 ## One event counts for no more than this: Windows reports a huge jump when a window opens or comes to the front.
@@ -73,6 +75,7 @@ var pad := Gamepad.new()
 ## Mouse movement since the controller was used. A nudge of the table does not count.
 var _mouse_wake := 0.0
 var _state_opened := 0
+var _pad_used := -BACK_AFTER_PAD
 
 var _bot := Bot.new()
 var _photo := TextureRect.new()
@@ -211,7 +214,7 @@ func _pixel_font(path: String) -> FontVariation:
 
 
 func _beside_exe(file: String) -> String:
-	return OS.get_executable_path().get_base_dir().path_join(file)
+	return Platform.files_folder().path_join(file)
 
 
 func _tuning_file() -> String:
@@ -517,7 +520,7 @@ func _set_state(next: State) -> void:
 		State.REWARD:
 			screens.open("reward", {"title": _praise(), "caption": library.caption(_photo_id),
 				"next": ("Wyniki" if not _result.is_empty() else "Dalej") if level_index == Generator.FIRST - 1 else ("Następna plansza" if _is_endless() else "Następny poziom"),
-				"can_save": library.original(_photo_id) != ""})
+				"can_save": library.original(_photo_id) != "", "wallpaper": Platform.sets_wallpaper()})
 		State.ALBUM:
 			_open_album()
 		State.INTRO:
@@ -613,7 +616,7 @@ func _praise() -> String:
 
 func _update_mouse() -> void:
 	var play := state == State.PLAYING and not gm.visible and not sandboxing
-	var wanted := Input.MOUSE_MODE_CAPTURED if play else (Input.MOUSE_MODE_HIDDEN if pad.active else Input.MOUSE_MODE_VISIBLE)
+	var wanted := Input.MOUSE_MODE_CAPTURED if play and Platform.captures_mouse() else (Input.MOUSE_MODE_HIDDEN if pad.active else Input.MOUSE_MODE_VISIBLE)
 	if Input.mouse_mode != wanted:
 		Input.mouse_mode = wanted
 	_mouse_move = 0.0
@@ -640,6 +643,7 @@ func _on_pad_connected(_device: int, connected: bool) -> void:
 func _pad_event(event: InputEvent) -> void:
 	if not pad.handle(event) or gm.visible:
 		return
+	_pad_used = Time.get_ticks_msec()
 	var woke := not pad.active
 	_use_pad(true)
 	if not event is InputEventJoypadButton:
@@ -666,10 +670,27 @@ func _pad_event(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_on_system_back()
+	# Android sends the second one when the screen is switched off or another app comes to the front.
+	var left := what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED
+	if left:
 		pad.release()
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and pause_on_focus_loss and state == State.PLAYING and not gm.visible:
+	if left and pause_on_focus_loss and state == State.PLAYING and not gm.visible:
 		_set_state(State.PAUSED)
+
+
+## The Back button or gesture of Android.
+func _on_system_back() -> void:
+	if Time.get_ticks_msec() - _pad_used < BACK_AFTER_PAD:
+		return
+	if gm.visible:
+		gm.visible = false
+		_update_mouse()
+	elif screens.kind() == "menu":
+		get_tree().quit()
+	else:
+		_go_back()
 
 
 func _input(event: InputEvent) -> void:
@@ -773,6 +794,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _toggle_fullscreen() -> void:
+	if not Platform.has_window():
+		return
 	var w := get_window()
 	save.fullscreen = w.mode == Window.MODE_WINDOWED
 	if save.fullscreen:
@@ -812,13 +835,13 @@ func _apply_settings() -> void:
 	gm.vsync = save.vsync
 	if not save.vsync:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	if not save.fullscreen:
+	if not save.fullscreen and Platform.has_window():
 		_open_window()
 
 
 func _open_settings() -> void:
 	var data := {"volume": save.volume, "vsync": save.vsync, "fullscreen": save.fullscreen, "voice": save.voice,
-		"graphics": GRAPHICS_NAMES[save.graphics],
+		"graphics": GRAPHICS_NAMES[save.graphics], "window": Platform.has_window(),
 		# Another difficulty restarts the level, so it cannot be changed during a pause.
 		"difficulty": DIFFICULTIES[save.difficulty] if _settings_from == State.MENU else "",
 		"version": updater.describe()}
@@ -1028,7 +1051,7 @@ func _update_hud() -> void:
 	var hint := ""
 	screens.set_text_scale(tuning.fat_print_factor if playing and sim.effects.has("print") else 1.0)
 	if state == State.PLAYING and sim.has_stuck_ball() and not sandboxing:
-		hint = "Naciśnij przycisk, aby wypuścić piłkę" if pad.active else "Kliknij, aby wypuścić piłkę"
+		hint = "Naciśnij przycisk, aby wypuścić piłkę" if pad.active else ("Dotknij, aby wypuścić piłkę" if Platform.mobile else "Kliknij, aby wypuścić piłkę")
 	screens.set_hud(playing, "Test" if testing else ("Plansza %d" % (level_index - Generator.FIRST + 1) if _is_endless() else ("Arcade: %d z %d" % [level_index + 1, Generator.FIRST] if run else "Poziom %d" % (level_index + 1))), sim.score, hint)
 	if not playing:
 		screens.set_message("", true)
@@ -1241,7 +1264,7 @@ func _on_photo_chosen(at: int) -> void:
 	var id := _album_ids()[_album_page * Screens.PER_PAGE + at]
 	library.keep_only([id], _screen_size())
 	_show_photo(id, 0)
-	screens.open("reward", {"caption": library.caption(_photo_id), "can_save": library.original(_photo_id) != "", "album": true})
+	screens.open("reward", {"caption": library.caption(_photo_id), "can_save": library.original(_photo_id) != "", "wallpaper": Platform.sets_wallpaper(), "album": true})
 
 
 ## Saving runs on a worker thread, so the game never freezes.

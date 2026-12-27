@@ -206,7 +206,7 @@ func _apply_pad(wanted: String) -> void:
 	for b in _actions:
 		b.focus_mode = FOCUS_ALL if _pad and not b.disabled else FOCUS_NONE
 	if is_instance_valid(_name_help) and _kind == "name":
-		_name_help.text = "Wybierz litery, potem Gotowe:" if _pad else "Wpisz imię na klawiaturze albo klikaj litery:"
+		_name_help.text = "Wybierz litery, potem Gotowe:" if _pad or Platform.mobile else "Wpisz imię na klawiaturze albo klikaj litery:"
 	if not _pad:
 		return
 	for action: String in [wanted, _first_action()]:
@@ -327,15 +327,20 @@ func _settings() -> void:
 		difficulty.size_flags_horizontal = SIZE_SHRINK_CENTER
 		box.add_child(difficulty)
 	# Side by side, so that everything fits on the screen, also with "Tłusty wydruk".
-	_pair(box, ["Głos robota: %s" % ("tak" if _data.get("voice", true) else "nie"), "voice"],
-		["Pełny ekran: %s" % ("tak" if _data.get("fullscreen", true) else "nie"), "fullscreen"])
+	var small: Array[Array] = [["Głos robota: %s" % ("tak" if _data.get("voice", true) else "nie"), "voice"]]
+	if _data.get("window", true):
+		small.append(["Pełny ekran: %s" % ("tak" if _data.get("fullscreen", true) else "nie"), "fullscreen"])
 	var graphics: Array = ["Grafika: %s" % _data.get("graphics", ""), "graphics"]
 	var lines: Array[Array] = [["Płynny obraz (V-Sync): %s" % ("tak" if _data.get("vsync", true) else "nie"), "vsync"]]
-	if _data.has("swap_ab"):
-		# Only with a controller.
-		_pair(box, graphics, ["Zamień A i B: %s" % ("tak" if _data.swap_ab else "nie"), "swap_ab"])
+	if _data.has("swap_ab") or small.size() == 1:
+		small.append(graphics)
 	else:
 		lines.append(graphics)
+	if _data.has("swap_ab"):
+		# Only with a controller.
+		small.append(["Zamień A i B: %s" % ("tak" if _data.swap_ab else "nie"), "swap_ab"])
+	for i in range(0, small.size(), 2):
+		_side_by_side(box, small.slice(i, i + 2))
 	lines.append(["Gotowe", "settings_done"])
 	for line in lines:
 		var b := _button(line[0], line[1], line[1] == "settings_done")
@@ -350,12 +355,12 @@ func _settings() -> void:
 		_content.add_child(version)
 
 
-func _pair(box: VBoxContainer, left: Array, right: Array) -> void:
+func _side_by_side(box: VBoxContainer, buttons: Array[Array]) -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", _px(20))
 	box.add_child(row)
-	for line: Array in [left, right]:
+	for line in buttons:
 		row.add_child(_bar_button(line[0], line[1], 560, 52))
 
 
@@ -390,7 +395,8 @@ func _reward() -> void:
 	box.add_child(row)
 	if _data.get("can_save", false):
 		row.add_child(_bar_button("Zapisz zdjęcie", "save_photo", 480, 48))
-		row.add_child(_bar_button("Ustaw jako tapetę", "wallpaper", 560, 48))
+		if _data.get("wallpaper", true):
+			row.add_child(_bar_button("Ustaw jako tapetę", "wallpaper", 560, 48))
 	if _data.get("album", false):
 		row.add_child(_bar_button("Wróć do albumu", "album", 640, 58))
 	else:

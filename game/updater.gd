@@ -162,7 +162,7 @@ static func swap(folder: String, exe: String) -> bool:
 func _ready() -> void:
 	set_process(false)
 	var args := OS.get_cmdline_user_args()
-	if OS.has_feature("editor") or "--bot" in args or "--no-update" in args or checked_version() != "" or FileAccess.file_exists(_exe().get_base_dir().path_join(OFF_FILE)):
+	if not Platform.updates_itself() or OS.has_feature("editor") or "--bot" in args or "--no-update" in args or checked_version() != "" or FileAccess.file_exists(_exe().get_base_dir().path_join(OFF_FILE)):
 		step = Step.OFF
 		return
 	# Windows may have held a file of the last attempt for a moment too long.

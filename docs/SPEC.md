@@ -20,7 +20,7 @@ Priorities, in order when they conflict:
 - Code, comments and docs in English. Everything the player sees in Polish.
 
 ## Hard rules
-- Windows only. Portable: unzip and double-click the .exe. No installer, no admin rights.
+- Windows (an Android version is planned, see `PLAN.md`). Portable: unzip and double-click the .exe. No installer, no admin rights.
 - Fully offline: no networking code, telemetry or online services.
 - No background music, only sound effects.
 - Never commit, upload or open files from the real photo folder. Add it to .gitignore and
