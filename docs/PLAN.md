@@ -41,8 +41,11 @@ Decisions:
   reactions 22 ms (cloud machine, 4 cores). Menus and reward photo stay in full resolution, about 32 ms. Not yet measured on the laptop.
 - Balance 2, after "too easy": 20-60% more hits for each level (more blocks, plated edges, concrete 4, gold 3), drop chance 0.16 to 0.12.
   Checked with three simulated players (`tests/players.gd`). Levels 22, 23 and 28 were softened, fun comes before balance.
-- Family jokes, asked for by the user, as good power-ups with weight 2 from level 1: ebony weather (only visual), three huge picture
+- Family jokes, asked for by the user, as good power-ups with weight 2 from level 1: mahogany weather (only visual), three huge picture
   balls (radius 17, 15 s) and fat print. The face is invented, the window and folder are our own drawings inspired by the old icons.
+- After the first test on a real AYN Thor: the game fills nearly square screens (its second screen, 1240x1080, showed 640x360 before)
+  and menus are up to 25% larger there. Nine new bad power-ups. The share of bad capsules is unchanged. Ebony became mahogany.
+  Still to do: record the ten voice lines in `VoiceLines.NOT_RECORDED`, which needs eSpeak NG.
 - Robot voice: eSpeak NG 1.52.0 (GPLv3, which does not cover its output), only on the development PC. The WAV files are
   in the repo. Light ring modulation, echo and coarse steps. Other sounds are 6 dB quieter during speech.
   "Wielka reakcja!" is said once, at the tenth reaction. The voice follows the main volume.

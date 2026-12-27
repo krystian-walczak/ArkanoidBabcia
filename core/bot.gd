@@ -25,7 +25,7 @@ func paddle_delta(sim: GameSim, dt: float) -> float:
 		_aim = _choose_aim(sim, landing)
 	var limit := MAX_SPEED * dt
 	var delta := clampf(landing - _aim - sim.paddle_x - sim.pending_slide, -limit, limit)
-	return -delta if sim.effects.has("reversed") else delta
+	return delta / sim.paddle_response()
 
 
 ## Offset from the paddle centre that sends the ball towards a random remaining brick.

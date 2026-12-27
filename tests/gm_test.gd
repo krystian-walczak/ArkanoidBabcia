@@ -21,6 +21,7 @@ func _run() -> void:
 	for file: String in ["user://gm_test_save.json", "user://gm_test_save.json.bak"]:
 		DirAccess.remove_absolute(file)
 	_main.tuning_file_override = SAVE
+	root.size = Vector2i(1280, 720)
 	root.add_child(_main)
 	await _frames(3)
 	_main._on_chosen("continue")
@@ -76,15 +77,17 @@ func _run() -> void:
 		_main._on_gm_command("power:" + id)
 		await _frames(2)
 	_check(_main.sim.lives == 6 and _main.sim.effects.has("slippery") == false, "every power-up can be triggered")
+	await _pranks()
+	_scales()
 	_main._on_chosen("retry")
 	await _frames(2)
 	_check(_main.screens._text_scale == 1.0, "a new try has normal texts")
 	_main.sim.apply("print")
 	await _frames(2)
 	_check(_main.screens._text_scale > 1.2, "fat print makes the texts larger")
-	_main.sim.apply("ebony")
+	_main.sim.apply("mahogany")
 	await create_timer(0.3).timeout
-	_check(_main.weather.strength > 0.0 and _main._weather_picture.visible, "the ebony air arrives")
+	_check(_main.weather.strength > 0.0 and _main._weather_picture.visible, "the mahogany air arrives")
 	_main.sim.effects.clear()
 	await create_timer(0.8).timeout
 	_check(_main.screens._text_scale == 1.0 and not _main._weather_picture.visible, "both end again")
@@ -175,7 +178,8 @@ func _run() -> void:
 	for id in PowerUps.all():
 		_main.sim.apply(id)
 		_main._handle_events()
-		_check(_main.sfx.speaking() == id, "catching %s says %s" % [id, _main.sfx.speaking()])
+		_check(_main.sfx.speaking() == ("" if id in VoiceLines.NOT_RECORDED else id), "catching %s says %s" % [id, _main.sfx.speaking()])
+	_main.sfx.speak("reversed")
 	await _frames(2)
 	var bus := AudioServer.get_bus_index("Effects")
 	_check(AudioServer.get_bus_volume_db(bus) < -5.0, "other sounds are quieter during speech")
@@ -406,4 +410,45 @@ func _mouse(dx: float) -> void:
 	var e := InputEventMouseMotion.new()
 	e.relative = Vector2(dx, 0)
 	_main._input(e)
+	await _frames(2)
+
+
+## Nearly square and small screens use fractions, everything that a whole scale fills well keeps it.
+func _scales() -> void:
+	for pair: Array in [[Vector2(1920, 1080), 3.0], [Vector2(2560, 1440), 4.0], [Vector2(3840, 2160), 6.0], [Vector2(1280, 720), 2.0],
+			[Vector2(1366, 768), 2.0], [Vector2(1280, 800), 2.0], [Vector2(1920, 1200), 3.0], [Vector2(3440, 1440), 4.0],
+			[Vector2(1240, 1080), 1.9375], [Vector2(1024, 768), 1.6], [Vector2(800, 600), 1.25], [Vector2(1600, 900), 2.5]]:
+		_check(is_equal_approx(_main.game_factor(pair[0]), pair[1]), "%s is scaled by %.3f" % [pair[0], _main.game_factor(pair[0])])
+
+
+## The three jokes that disturb the view, and that the menus never show them.
+func _pranks() -> void:
+	_main._on_chosen("retry")
+	await _frames(2)
+	_main.sim.apply("crooked")
+	await create_timer(1.2).timeout
+	var tilt: float = _main._pranks.tilt
+	_check(absf(tilt) > 3.0 and _main._middle.transform == _main._back.transform, "the screen is tilted by %.1f degrees" % tilt)
+	_check(is_equal_approx(_main.screens._hud.rotation, _main._middle.transform.get_rotation()), "the texts tilt with the game")
+	var window := Rect2(Vector2.ZERO, _main.get_window().size).grow(1.0)
+	var game: Rect2 = _main._game_rect
+	for corner: Vector2 in [game.position, game.end, Vector2(game.end.x, game.position.y), Vector2(game.position.x, game.end.y)]:
+		_check(window.has_point(_main._middle.transform * corner), "the corner %s of the tilted game is outside" % corner)
+	_main.sim.apply("papers")
+	await create_timer(1.6).timeout
+	_check(_main._pranks._papers.size() >= 2 and not _main.sim.effects.has("crooked"), "papers fall and end the tilt")
+	_main.sim.apply("sleepless")
+	await create_timer(1.0).timeout
+	_check(_main._pranks.negative == 1.0 and _main._pranks._papers.is_empty(), "the colours are swapped, the papers are gone")
+	_main._on_chosen("menu")
+	await _frames(3)
+	_check(_main._pranks.negative == 0.0 and _main._pranks.tilt == 0.0 and _main._middle.transform == Transform2D.IDENTITY, "the menu is straight and in normal colours")
+	_main._on_chosen("continue")
+	await _frames(2)
+	_main.sim.apply("sleepless")
+	await create_timer(0.7).timeout
+	_main.sim.effects.clear()
+	await create_timer(3.0).timeout
+	_check(_main._pranks.negative == 0.0 and _main._pranks.tilt == 0.0 and _main._game_picture.material in [_main._blend, _main._opaque], "everything is normal again and drawn the fast way")
+	_main._on_chosen("retry")
 	await _frames(2)

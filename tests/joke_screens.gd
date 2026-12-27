@@ -20,14 +20,14 @@ func _run() -> void:
 	root.add_child(main)
 	root.position = Vector2i.ZERO
 	root.size = Vector2i(int(p[0]), int(p[1]))
-	for id: String in ["big", "serial", "windue", "foerter", "ebony", "print"]:
+	for id: String in ["big", "serial", "windue", "foerter", "mahogany", "print", "drunk", "draught", "shy", "crooked", "papers", "sleepless"]:
 		main._on_chosen("continue")
 		main.gm.set_bot(true)
 		await create_timer(0.8).timeout
 		main._on_gm_command("power:" + id)
 		if id == "windue":
 			main._on_gm_command("power:pierce")
-		await create_timer(1.5).timeout
+		await create_timer(3.0 if id == "papers" else 1.5).timeout
 		if main.state != 1:
 			print("the game went on without ", id)
 		await _shot(args[0].path_join("%s_%s.png" % [args[1], id]))

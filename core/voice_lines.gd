@@ -9,10 +9,16 @@ const TEXT: Dictionary[String, String] = {
 	"life": "Dodatkowe życie!", "points": "Bonus!",
 	"narrow": "Mała paletka!", "fast": "Szybka piłka!", "small": "Mała piłka!", "slippery": "Ślisko!",
 	"reversed": "Odwrotnie!", "fewer": "Mniej punktów!",
-	"ebony": "Hebanowe powietrze!", "serial": "Tureckie seriale!", "windue": "Windue!", "print": "Tłusty wydruk!",
+	"drunk": "Pijana piłka!", "hiccup": "Czkawka!", "draught": "Przeciąg!", "shy": "Nieśmiała piłka!",
+	"paddle_fast": "Szybka paletka!", "paddle_slow": "Powolna paletka!",
+	"crooked": "Krzywo gadam!", "papers": "Weź mi tu zrób!", "sleepless": "Całą noc nie spałam!",
+	"mahogany": "Mahoniowe powietrze!", "serial": "Tureckie seriale!", "windue": "Windue!", "print": "Tłusty wydruk!",
 	"foerter": "Foerter!",
 	"chain": "Wielka reakcja!"}
 const MAX_SECONDS := 1.2
+## Lines without a file yet: the game stays silent for them. Run tools/make_voices.gd, then empty this list.
+const NOT_RECORDED: Array[String] = ["mahogany", "drunk", "hiccup", "draught", "shy", "paddle_fast", "paddle_slow",
+	"crooked", "papers", "sleepless"]
 
 
 static func file(id: String) -> String:

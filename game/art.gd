@@ -21,11 +21,20 @@ const ICONS: Dictionary[String, Array] = {
 	"fewer": [".........", ".........", ".........", "#########", "#########", "#########", ".........", ".........", "........."],
 	"slippery": [".........", ".##...##.", "#..#.#..#", "....#....", ".........", ".##...##.", "#..#.#..#", "....#....", "........."],
 	"reversed": ["..#......", ".##......", "#########", ".##......", "..#...#..", "......##.", "#########", "......##.", "......#.."],
-	"ebony": ["..####...", ".######..", "########.", "#########", ".........", "######.#.", "......#..", ".######..", "........."],
+	"mahogany": ["..####...", ".######..", "########.", "#########", ".........", "######.#.", "......#..", ".######..", "........."],
 	"serial": [".#######.", "#########", "##.....##", "#.##.##.#", "#.......#", "#.#####.#", "##.....##", "#########", ".#######."],
 	"windue": [".........", ".###.....", "####.####", "####.####", "####.####", ".........", "####.####", "####.####", ".....###."],
 	"print": ["#########", "#########", "##.###.##", "...###...", "...###...", "...###...", "...###...", "..#####..", "..#####.."],
-	"foerter": [".........", "####.....", "#########", "#.......#", "#########", "#########", "#########", "#########", "........."]}
+	"foerter": [".........", "####.....", "#########", "#.......#", "#########", "#########", "#########", "#########", "........."],
+	"drunk": ["..##.....", "....##...", "......#..", "....##...", "..##.....", ".#.......", "..##.....", "....#.##.", "......##."],
+	"hiccup": ["....#....", "....#....", "....#....", "....#....", "....#....", ".........", "....#....", "....#....", "........."],
+	"draught": ["....##...", "......#..", "######...", ".........", "########.", "........#", "#####.##.", ".....#...", "...##...."],
+	"shy": ["..#.#.#..", ".........", "#.......#", "..#...#..", "#.......#", ".........", "#..###..#", ".........", "..#.#.#.."],
+	"paddle_fast": [".........", "#..#.....", ".#..#....", "..#..#...", ".#..#....", "#..#.....", ".........", "#########", "#########"],
+	"paddle_slow": ["...###...", "..#...#..", ".#######.", ".#######.", ".#######.", ".........", ".........", "#########", "#########"],
+	"crooked": [".......##", ".....####", "...###.##", ".###...##", "##....##.", "##..###..", "#####....", "###......", "........."],
+	"papers": ["#######..", "#.....##.", "#.###..#.", "#......#.", "#.####.#.", "#......#.", "#.####.#.", "#......#.", "########."],
+	"sleepless": ["...####..", "..##.....", ".##......", ".##......", ".##......", ".##......", "..##...#.", "...#####.", "........."]}
 ## Left half of the star of a Turkish series, mirrored when drawn. An invented face, nobody real.
 const FACE: Array[String] = [
 	".......kkkkkkkkkk",
@@ -244,8 +253,8 @@ static func _with_glow(img: Image) -> Image:
 	return out
 
 
-## Seamless clouds of ebony air: nearly black wood tones with a lighter, dithered edge.
-static func ebony_clouds(number: int) -> ImageTexture:
+## Seamless clouds of mahogany air: dark red wood tones with a lighter, dithered edge.
+static func mahogany_clouds(number: int) -> ImageTexture:
 	var noise := FastNoiseLite.new()
 	noise.seed = 40 + number
 	noise.frequency = 0.013
@@ -260,17 +269,17 @@ static func ebony_clouds(number: int) -> ImageTexture:
 			value -= pow(absf(y / float(size.y) - 0.5) * 2.0, 3.0) * 1.2
 			value += 0.06 if (x + y) % 2 == 0 else -0.06
 			if value > 0.42:
-				img.set_pixel(x, y, Color(0.05, 0.03, 0.035, 0.92))
+				img.set_pixel(x, y, Color(0.11, 0.03, 0.025, 0.92))
 			elif value > 0.24:
-				img.set_pixel(x, y, Color(0.16, 0.09, 0.075, 0.85))
+				img.set_pixel(x, y, Color(0.27, 0.08, 0.055, 0.85))
 			elif value > 0.12:
-				img.set_pixel(x, y, Color(0.36, 0.22, 0.16, 0.7))
+				img.set_pixel(x, y, Color(0.5, 0.18, 0.11, 0.7))
 	return ImageTexture.create_from_image(img)
 
 
-## A splinter of ebony in four positions, with light on its upper edge.
-static func ebony_splinters() -> Array[ImageTexture]:
-	var colors := {"l": Color("b07850"), "d": Color("1c100e")}
+## A splinter of mahogany in four positions, with light on its upper edge.
+static func mahogany_splinters() -> Array[ImageTexture]:
+	var colors := {"l": Color("c86040"), "d": Color("38100c")}
 	return [_picture(["lllllll", "ddddddd"], colors), _picture(["....lll", "..lldd.", "llddd..", "dd....."], colors),
 		_picture(["..ll", "..ld", ".ldd", ".ld.", "ldd.", "dd.."], colors), _picture(["lll....", "ddlll..", "..dddll", ".....dd"], colors)]
 

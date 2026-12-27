@@ -91,6 +91,11 @@ Negative:
 - slippery paddle (slight inertia)
 - reversed controls
 - fewer points for a while
+- drunk ball (flies in waves), hiccuping ball (short jumps in speed), draught (blows ball and capsules sideways),
+  shy ball (hardly visible high up): straight, steady and visible again just above the paddle
+- fast paddle, slow paddle
+- family pranks, 8 seconds: "Krzywo gadam" (tilted screen), "Weź mi tu zrób" (falling to-do lists), "Całą noc nie spałam"
+  (swapped colours). Never in menus, and only one at a time.
 
 Reversed controls:
 - Affect both mouse and keyboard, for a short time only (about 6-8 seconds, tunable).

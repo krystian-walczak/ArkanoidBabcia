@@ -37,7 +37,8 @@ func _ready() -> void:
 		add_child(player)
 		_players[id] = player
 	for id in VoiceLines.TEXT:
-		_voices[id] = load(VoiceLines.file(id))
+		if id not in VoiceLines.NOT_RECORDED:
+			_voices[id] = load(VoiceLines.file(id))
 	add_child(_voice)
 
 
@@ -53,6 +54,10 @@ func _process(delta: float) -> void:
 ## The robot says one line at a time: a new one replaces the old one.
 func speak(id: String) -> void:
 	if not voice_on or tuning.voice_volume * volume <= 0.0:
+		return
+	if not _voices.has(id):
+		# The line before would name the wrong thing.
+		_voice.stop()
 		return
 	_voice.stream = _voices[id]
 	_voice.volume_db = linear_to_db(tuning.voice_volume * volume)

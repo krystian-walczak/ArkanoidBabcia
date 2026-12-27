@@ -294,8 +294,14 @@ func _draw() -> void:
 	var piercing := sim.effects.has("pierce")
 	var radius := sim.ball_radius()
 	var ball := _art("ball%.2f%s" % [radius, piercing], func() -> ImageTexture: return Art.ball(radius, piercing))
+	# The trail would give the shy ball away.
+	var hidden := sim.effects.has("shy")
+	if sim.effects.has("draught"):
+		_draw_draught()
 	for b: GameSim.Ball in _trails:
 		var trail := _trails[b]
+		if hidden:
+			break
 		for i in trail.size():
 			var half := roundf(lerpf(1.0, radius * 0.6, float(i) / trail.size()))
 			draw_rect(Rect2(trail[i].round() - Vector2(half, half), Vector2(half, half) * 2.0), Color(1.0, 0.93, 0.6, 0.18 + 0.3 * i / trail.size()))
@@ -303,16 +309,30 @@ func _draw() -> void:
 	if joke != "":
 		ball = _art("joke%s%s" % [joke, piercing], Art.joke_ball.bind(joke, piercing))
 	for b in sim.balls:
+		var color := Color.WHITE
+		if hidden and not b.stuck:
+			color.a = lerpf(sim.tuning.shy_alpha, 1.0, clampf((b.pos.y - sim.tuning.shy_above) / sim.tuning.shy_fade, 0.0, 1.0))
 		if joke != "":
 			# The picture is drawn for a radius of 17 pixels.
 			var size := (ball.get_size() * radius / 17.0).round()
-			draw_texture_rect(ball, Rect2((b.pos - size * 0.5).round(), size), false)
+			draw_texture_rect(ball, Rect2((b.pos - size * 0.5).round(), size), false, color)
 			continue
-		draw_texture(ball, (b.pos - ball.get_size() * 0.5).round())
+		draw_texture(ball, (b.pos - ball.get_size() * 0.5).round(), color)
 	for c in sim.capsules:
 		draw_texture(_art("capsule" + c.id, Art.capsule.bind(c.id)), (c.pos - GameSim.CAPSULE * 0.5).round())
 	if show_bounces:
 		_draw_bounces()
+
+
+## Thin gusts of wind show the side the ball is blown to.
+func _draw_draught() -> void:
+	var width := sim.wall_right - sim.wall_left
+	for i in 14:
+		var length := 22.0 + i * 7 % 26
+		var x := fposmod(sim.wind * _time * (190.0 + i * 31 % 110) + i * 97.0, width + length) - length
+		var from := maxf(x, 0.0)
+		var at := Vector2(sim.wall_left + from, 60.0 + i * 131 % 235).round()
+		draw_rect(Rect2(at, Vector2(roundf(minf(x + length, width) - from), 1)), Color(0.85, 0.93, 1.0, 0.45))
 
 
 func _make_look(block: GameSim.Block) -> Look:
@@ -382,7 +402,7 @@ func _draw_timers() -> void:
 	var from := 140.0 if sim.effects.has("print") else 118.0
 	for id in sim.effects:
 		var x := from + i * 26.0 if i < 5 else 390.0 + (i - 5) * 26.0
-		var full := sim.tuning.reversed_time if id == "reversed" else sim.tuning.effect_time
+		var full := sim.tuning.duration(id)
 		draw_texture(_art("badge" + id, Art.badge.bind(id)), Vector2(x, 3))
 		draw_rect(Rect2(x - 3, 18, 19, 4), Art.OUTLINE)
 		draw_rect(Rect2(x - 2, 19, roundf(17.0 * clampf(sim.effects[id] / full, 0.0, 1.0)), 2), Color("ffe040"))

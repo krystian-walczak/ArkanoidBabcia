@@ -144,7 +144,9 @@ func _move(sim: GameSim) -> float:
 	var limit: float = _who.speed * DT
 	var delta := clampf(goal - sim.paddle_x - sim.pending_slide, -limit, limit)
 	# Beginners need a while to cope with reversed controls.
-	return -delta if sim.effects.has("reversed") and randf() < 0.9 else delta
+	if sim.effects.has("reversed"):
+		return -delta if randf() < 0.9 else delta
+	return delta
 
 
 func _aim(sim: GameSim, ball: GameSim.Ball) -> float:

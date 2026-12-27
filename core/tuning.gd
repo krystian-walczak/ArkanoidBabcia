@@ -46,6 +46,45 @@ extends Resource
 @export_range(0, 1000, 10) var bonus_points: int = 200
 @export_range(0, 1, 0.05) var fewer_points_factor: float = 0.5
 
+@export_group("Tricky effects")
+## The drunk ball swings by this angle to both sides, once in this many seconds.
+@export_range(10, 60, 1) var drunk_angle: float = 45.0
+@export_range(0.5, 3, 0.1) var drunk_period: float = 1.2
+## A falling ball flies straight this far above the paddle, so it can always be caught.
+@export_range(0, 200, 5) var straight_before_paddle: float = 75.0
+@export_range(0.5, 4, 0.1) var hiccup_every: float = 1.3
+@export_range(0.1, 1, 0.05) var hiccup_time: float = 0.3
+@export_range(1, 1.5, 0.05) var hiccup_factor: float = 1.4
+## The draught bends the flight to one side, up to this angle, by so many degrees in a second.
+@export_range(10, 60, 1) var draught_angle: float = 45.0
+@export_range(10, 200, 5) var draught_turn: float = 60.0
+## Then the wind blows from the other side.
+@export_range(1, 15, 0.5) var draught_gust: float = 3.0
+## Sideways speed of falling capsules in the draught.
+@export_range(0, 100, 5) var draught_capsules: float = 30.0
+## The shy ball is hardly visible above this height, and clear again so many pixels lower.
+@export_range(60, 300, 5) var shy_above: float = 170.0
+@export_range(10, 150, 5) var shy_fade: float = 50.0
+@export_range(0, 1, 0.05) var shy_alpha: float = 0.12
+## Movement of the paddle compared with the hand, mouse, stick or keys.
+@export_range(1, 3, 0.05) var paddle_fast_factor: float = 1.7
+@export_range(0.2, 1, 0.05) var paddle_slow_factor: float = 0.55
+
+@export_group("Pranks")
+@export_range(3, 20, 0.5) var prank_time: float = 8.0
+## "Krzywo gadam": the screen tilts to another angle after so many seconds.
+@export_range(1, 20, 0.5) var tilt_min: float = 6.0
+@export_range(1, 30, 0.5) var tilt_max: float = 13.0
+@export_range(0.5, 5, 0.1) var tilt_every: float = 2.2
+@export_range(0.5, 10, 0.1) var tilt_smoothing: float = 3.0
+## "Weź mi tu zrób": seconds between two papers, and how fast they fall.
+@export_range(0.3, 5, 0.1) var paper_every: float = 1.2
+@export_range(20, 200, 5) var paper_speed: float = 75.0
+## How solid a paper still is when it is down at the paddle.
+@export_range(0, 1, 0.05) var paper_low_alpha: float = 0.3
+## "Całą noc nie spałam": seconds until the colours are swapped.
+@export_range(0.1, 2, 0.1) var negative_fade: float = 0.5
+
 @export_group("Limits")
 @export_range(0.3, 1, 0.05) var min_speed_factor: float = 0.7
 @export_range(1, 2.5, 0.05) var max_speed_factor: float = 1.4
@@ -225,6 +264,13 @@ func reset() -> void:
 	var defaults := Tuning.new()
 	for e in entries():
 		set(e.name, defaults.get(e.name))
+
+
+## How long a timed effect lasts.
+func duration(id: String) -> float:
+	if id == "reversed":
+		return reversed_time
+	return prank_time if id in PowerUps.PRANKS else effect_time
 
 
 func ball_speed(difficulty: int) -> float:

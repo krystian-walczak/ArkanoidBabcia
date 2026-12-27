@@ -1,6 +1,6 @@
 extends SceneTree
 ## Where the time of a frame goes at 1920x1080: processor, graphics chip, photo effects, memory.
-## Run it alone: godot --path . --script res://tests/profile.gd -- <level index> [effect such as ebony]
+## Run it alone: godot --path . --script res://tests/profile.gd -- <level index> [effect such as mahogany]
 
 
 func _initialize() -> void:

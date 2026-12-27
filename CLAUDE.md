@@ -157,8 +157,15 @@ so they never touch the real Pictures folder or wallpaper.
 - `assets/fonts/babcia.ttf` and `babcia_bold.ttf` are our own pixel font, drawn as text in `tools/make_font.gd`. After a change
   run the tool, then `--import`. `_font_glyphs` checks that every character in the scripts and levels exists.
   Developer texts (F1 panel) keep Godot's font. Letters missing in captions also come from it.
-- Joke power-ups: `ebony` (weather, `game/weather.gd`, between photo and texts), `serial`, `windue`, `foerter` (balls twice as large as
+- Joke power-ups: `mahogany` (weather, `game/weather.gd`, between photo and texts), `serial`, `windue`, `foerter` (balls twice as large as
   `big`, drawn by `Art.joke_ball`) and `print` (all texts fat and larger, `Screens.set_text_scale`). Font sizes use `_fs`, other sizes `_px`.
+- Pranks, as bad power-ups: `crooked` (tilts the screen), `papers` (falling to-do lists) and `sleepless` (swapped colours) live in
+  `game/pranks.gd` and never touch the simulation or the menus. `main.gd` applies tilt and colours in `_update_pranks`.
+- `drunk`, `draught` and `hiccup` bend or speed up the flight in `GameSim._bend_flight` and `ball_speed`, never in the last
+  `straight_before_paddle` pixels above the paddle. The ball never turns between up and down, so levels always end.
+- A new voice line goes to `VoiceLines.NOT_RECORDED` until `tools/make_voices.gd` has made its file.
+- `Main.game_factor`: whole scales if they fill 90% of the possible size, otherwise a fraction with `game/picture.gdshaderinc`.
+  `_dress_picture` picks the plain, faster material whenever it is enough.
 - `PowerUps.GROUPS`: only one effect of a group is active. `tests/joke_screens.gd -- C:/folder 1920x1080` takes pictures of them.
 
 ## Paddle bounce

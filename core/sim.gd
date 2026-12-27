@@ -41,6 +41,9 @@ class Ball:
 	var boost_left := 0.0
 	## Seconds until honey lets go.
 	var held := 0.0
+	## The drunk ball: seconds since the last paddle hit, and the side of the first swing.
+	var swing := 0.0
+	var swing_side := 1.0
 
 
 class Block:
@@ -98,6 +101,9 @@ var sandbox := false
 var events: Array[Dictionary] = []
 ## Movement the slippery paddle still has to make.
 var pending_slide := 0.0
+## The side the draught blows to, -1 or 1.
+var wind := 1.0
+var _wind_left := 0.0
 
 var _rng := RandomNumberGenerator.new()
 var _laser_wait := 0.0
@@ -214,6 +220,8 @@ func ball_speed(b: Ball = null) -> float:
 		factor = tuning.slow_factor
 	elif effects.has("fast"):
 		factor = tuning.fast_factor
+	if b and effects.has("hiccup") and not _flies_straight(b) and fmod(effects.hiccup, tuning.hiccup_every) < tuning.hiccup_time:
+		factor *= tuning.hiccup_factor
 	if b and b.boost_left > 0.0:
 		# Fades back smoothly.
 		factor *= lerpf(1.0, b.boost, clampf(b.boost_left / tuning.block_speed_time, 0.0, 1.0))
@@ -347,16 +355,22 @@ func _all_done() -> bool:
 	return left <= 0 and not reactions.busy() and not sandbox
 
 
-## Reversed controls flip the relative movement, so the paddle never jumps.
-func _controlled(delta: float, dt: float) -> float:
+## Pixels the paddle makes for one pixel of input. Only the relative movement changes, so the paddle never jumps.
+func paddle_response() -> float:
 	if effects.has("reversed"):
-		return -delta
+		return -1.0
+	if effects.has("paddle_fast"):
+		return tuning.paddle_fast_factor
+	return tuning.paddle_slow_factor if effects.has("paddle_slow") else 1.0
+
+
+func _controlled(delta: float, dt: float) -> float:
 	if effects.has("slippery"):
 		pending_slide += delta
 		var move := pending_slide * (1.0 - exp(-dt / tuning.slippery_inertia))
 		pending_slide -= move
 		return move
-	return delta
+	return delta * paddle_response()
 
 
 func win() -> void:
@@ -394,7 +408,10 @@ func apply(id: String) -> void:
 			if id in group:
 				for other: String in group:
 					effects.erase(other)
-		effects[id] = tuning.reversed_time if id == "reversed" else tuning.effect_time
+		effects[id] = tuning.duration(id)
+		if id == "draught":
+			wind = 1.0 if _rng.randf() < 0.5 else -1.0
+			_wind_left = tuning.draught_gust
 	pending_slide = 0.0
 	_keep_paddle_inside()
 	for b in balls:
@@ -496,6 +513,11 @@ func _emit(type: Ev, pos: Vector2) -> void:
 
 
 func _tick_effects(dt: float) -> void:
+	if effects.has("draught"):
+		_wind_left -= dt
+		if _wind_left <= 0.0:
+			wind = -wind
+			_wind_left += tuning.draught_gust
 	for id: String in effects.keys():
 		var before := effects[id]
 		effects[id] = before - dt
@@ -754,6 +776,8 @@ func _move_capsules(dt: float) -> void:
 	var paddle := Rect2(paddle_x - paddle_width() * 0.5, PADDLE_Y, paddle_width(), PADDLE_H)
 	for c in capsules.duplicate():
 		c.pos.y += tuning.capsule_speed * dt
+		if effects.has("draught"):
+			c.pos.x = clampf(c.pos.x + wind * tuning.draught_capsules * dt, wall_left + CAPSULE.x * 0.5, wall_right - CAPSULE.x * 0.5)
 		if paddle.intersects(Rect2(c.pos - CAPSULE * 0.5, CAPSULE)):
 			capsules.erase(c)
 			apply(c.id)
@@ -800,6 +824,8 @@ func _move_ball(b: Ball, dt: float, paddle_from: float) -> void:
 	b.idle += dt
 	if b.idle > tuning.loop_nudge_after:
 		_nudge(b)
+	if (effects.has("drunk") or effects.has("draught")) and not _flies_straight(b):
+		_bend_flight(b, dt)
 	var full := ball_speed(b) * dt
 	b.boost_left = maxf(b.boost_left - dt, 0.0)
 	var distance := full
@@ -867,6 +893,8 @@ func _move_ball(b: Ball, dt: float, paddle_from: float) -> void:
 			b.idle = 0.0
 			b.stick_at = clampf((b.pos.x - paddle_now - paddle_slope * hit.x) / paddle_reach(), -1.0, 1.0)
 			b.dir = _paddle_direction(b.stick_at)
+			b.swing = 0.0
+			b.swing_side = -b.swing_side
 			# A late save from the side lifts the ball onto the paddle, never through it.
 			b.pos.y = minf(b.pos.y, PADDLE_Y - r)
 			events.append({"type": Ev.PADDLE, "pos": touched, "in": incoming, "out": b.dir, "at": b.stick_at})
@@ -898,6 +926,27 @@ func _move_ball(b: Ball, dt: float, paddle_from: float) -> void:
 			b.held = Materials.value(id, "hold", tuning, 0.0)
 			_emit(Ev.HONEY, b.pos)
 			return
+
+
+## On the last way down to the paddle no effect touches the ball, so the player can rely on what they see.
+func _flies_straight(b: Ball) -> bool:
+	return b.dir.y > 0.0 and b.pos.y > PADDLE_Y - tuning.straight_before_paddle
+
+
+## The drunk ball and the draught turn the flight. It never gets flatter than the paddle allows and never changes
+## between up and down, so a level can always be finished.
+func _bend_flight(b: Ball, dt: float) -> void:
+	var angle := rad_to_deg(atan2(b.dir.x, absf(b.dir.y)))
+	var turned := angle
+	if effects.has("drunk"):
+		var before := sin(TAU * b.swing / tuning.drunk_period)
+		b.swing += dt
+		turned += b.swing_side * tuning.drunk_angle * (sin(TAU * b.swing / tuning.drunk_period) - before)
+	else:
+		turned = move_toward(angle, wind * tuning.draught_angle, tuning.draught_turn * dt)
+	var limit := maxf(absf(angle), minf(tuning.max_bounce_angle, MAX_ANGLE_LIMIT))
+	var a := deg_to_rad(clampf(turned, -limit, limit))
+	b.dir = Vector2(sin(a), cos(a) * signf(b.dir.y))
 
 
 ## Flips the components that point into the surface, the dominant axis first.

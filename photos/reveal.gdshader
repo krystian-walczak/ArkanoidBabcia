@@ -4,6 +4,8 @@ shader_type canvas_item;
 uniform sampler2D photo : source_color, filter_linear_mipmap, repeat_disable;
 uniform float clarity = 0.0;
 uniform float brightness = 1.0;
+// 1 = a photo negative, for "Całą noc nie spałam".
+uniform float invert = 0.0;
 // 0 blur, 1 pixels, 2 mosaic, 3 dithered palette, 4 old noisy photo, 5 iris
 uniform int effect = 0;
 
@@ -97,5 +99,6 @@ void fragment() {
 	} else {
 		color = blurred(UV, size, amount * 6.8);
 	}
-	COLOR = vec4(clamp(color, 0.0, 1.0) * brightness, 1.0);
+	color = clamp(color, 0.0, 1.0) * brightness;
+	COLOR = vec4(mix(color, 1.0 - color, invert), 1.0);
 }

@@ -8,7 +8,7 @@ var _checks := 0
 func _initialize() -> void:
 	for test: Callable in [_level_files, _seams, _no_tunnelling, _refresh_rates, _angles, _paddle_edge,
 			_bot_clears_level, _losing, _tuning_file, _plurals, _font_glyphs, _jokes, _no_endless_path,
-			_effect_rules, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
+			_effect_rules, _tricky_effects, _controls, _brick_types, _last_brick_help, _items, _saving, _level_rules, _bot_a, _bot_b, _bot_c, _bot_d, _bot_e,
 			_generated, _random_seeds, _settings, _chains_a, _chains_b, _chains_c, _introductions, _bigger_blocks, _extra_balls, _voices, _bot_generated_a, _bot_generated_b, _bot_generated_c, _updates, _leaderboard]:
 		var only := OS.get_cmdline_user_args()
 		if not only.is_empty() and String(test.get_method()) not in only:
@@ -269,7 +269,13 @@ func _voices() -> void:
 		_check(VoiceLines.TEXT.has(id), "no voice line for %s" % id)
 	_check(VoiceLines.TEXT.size() == PowerUps.all().size() + 1, "a voice line without a use")
 	var known := {}
+	for id in VoiceLines.NOT_RECORDED:
+		_check(VoiceLines.TEXT.has(id) and not FileAccess.file_exists(VoiceLines.file(id)), "%s has a recording, take it off the list" % id)
+	if not VoiceLines.NOT_RECORDED.is_empty():
+		print("  NOTE: %d voice lines are not recorded yet" % VoiceLines.NOT_RECORDED.size())
 	for id in VoiceLines.TEXT:
+		if id in VoiceLines.NOT_RECORDED:
+			continue
 		var wav := AudioStreamWAV.load_from_file(ProjectSettings.globalize_path(VoiceLines.file(id)))
 		_check(wav != null and wav.format == AudioStreamWAV.FORMAT_16_BITS, "voice %s cannot be read" % id)
 		if wav == null:
@@ -603,7 +609,7 @@ func _jokes() -> void:
 	sim.apply("small")
 	_check(sim.joke_ball() == "" and sim.ball_radius() < 5.0, "a small ball ends the joke")
 	sim.apply("print")
-	sim.apply("ebony")
+	sim.apply("mahogany")
 	_check(sim.effects.size() == 3 and is_equal_approx(sim.effects.print, 15.0), "fat print and weather last 15 s next to other effects")
 	var width := sim.paddle_width()
 	var speed := sim.ball_speed()
@@ -636,7 +642,7 @@ func _jokes() -> void:
 	var seen := {}
 	for i in 2000:
 		seen[PowerUps.pick(rng, false)] = true
-	for id: String in ["ebony", "serial", "windue", "print", "foerter"]:
+	for id: String in ["mahogany", "serial", "windue", "print", "foerter"]:
 		_check(seen.has(id) and PowerUps.GOOD.has(id), "%s never falls" % id)
 
 
@@ -670,7 +676,7 @@ func _no_endless_path() -> void:
 
 
 func _effect_rules() -> void:
-	for pair: Array in [["wide", "narrow"], ["slow", "fast"], ["big", "small"]]:
+	for pair: Array in [["wide", "narrow"], ["slow", "fast"], ["big", "small"], ["paddle_fast", "paddle_slow"]]:
 		var sim := _sim(["a".repeat(26)])
 		sim.apply(pair[0])
 		_check(sim.effects.has(pair[0]), "%s not active" % pair[0])
@@ -700,9 +706,10 @@ func _effect_rules() -> void:
 	sim.tuning.shrink_steps = 0
 	_throw(sim, Vector2(500, 200), Vector2(0.2, 1))
 	for id in PowerUps.all():
-		if id not in PowerUps.INSTANT and id != "narrow" and id != "fast" and id != "small" and id != "slippery":
+		if id not in PowerUps.INSTANT and id not in ["narrow", "fast", "small", "slippery", "paddle_fast", "paddle_slow", "crooked"]:
 			sim.apply(id)
-	_check(sim.effects.size() == 10, "expected ten effects, got %s" % [sim.effects.keys()])
+	_check(sim.effects.size() == 12, "expected twelve effects, got %s" % [sim.effects.keys()])
+	_check(sim.effects.has("shy") and not sim.effects.has("drunk") and sim.effects.has("sleepless") and not sim.effects.has("papers"), "only the newest of a group stays")
 	var warned := 0
 	for i in 60 * 16:
 		sim.primary()
@@ -711,10 +718,10 @@ func _effect_rules() -> void:
 			warned += int(e.type == GameSim.Ev.WARNING)
 		sim.events.clear()
 		if i == 60 * 8:
-			_check(not sim.effects.has("reversed"), "reversed lasted too long")
+			_check(not sim.effects.has("reversed") and not sim.effects.has("sleepless"), "reversed or a prank lasted too long")
 	_check(sim.effects.is_empty() and warned == 1, "effects left: %s, warnings: %d" % [sim.effects.keys(), warned])
 	sim = _sim(["a".repeat(26)])
-	for id: String in ["wide", "fast", "reversed", "fewer"]:
+	for id: String in ["wide", "fast", "reversed", "fewer", "drunk", "papers"]:
 		sim.apply(id)
 	_throw(sim, Vector2(100, 350), Vector2.DOWN)
 	for i in 30:
@@ -722,9 +729,78 @@ func _effect_rules() -> void:
 	_check(sim.effects.keys() == ["wide"] and sim.lives == 4, "after losing a ball: %s" % [sim.effects.keys()])
 
 
+## The bad effects that change the flight or the paddle: they work, stay fair and let every level end.
+func _tricky_effects() -> void:
+	# Pixels of the paddle for ten pixels of the hand.
+	for pair: Array in [["paddle_fast", 17.0], ["paddle_slow", 5.5], ["reversed", -10.0]]:
+		var sim := _sim(["a".repeat(26)])
+		sim.apply(pair[0])
+		var before := sim.paddle_x
+		sim.step(1.0 / 60.0, 10.0)
+		_check(is_equal_approx(sim.paddle_x - before, pair[1]), "%s moves the paddle by %.2f" % [pair[0], sim.paddle_x - before])
+	var limit := deg_to_rad(Tuning.new().max_bounce_angle) + 0.001
+	for id: String in ["drunk", "draught", "hiccup"]:
+		var shapes: Array[PackedVector2Array] = []
+		for fps: int in [30, 60, 240]:
+			var sim := _sim(["a".repeat(26)])
+			sim.apply(id)
+			sim.effects[id] = 10.0
+			sim.wind = 1.0
+			_throw(sim, Vector2(320, 100), Vector2(0.1, 1))
+			var b := sim.balls[0]
+			var straight := b.dir
+			var bent := 0.0
+			var path := PackedVector2Array()
+			var fastest := 0.0
+			while b.dir.y > 0.0 and b.pos.y < 320.0:
+				var from := b.dir
+				var low := b.pos.y > GameSim.PADDLE_Y - sim.tuning.straight_before_paddle
+				sim.step(1.0 / fps, 0.0)
+				fastest = maxf(fastest, sim.ball_speed(b) / sim.ball_speed())
+				bent = maxf(bent, rad_to_deg(absf(straight.angle_to(b.dir))))
+				_check(not low or b.dir.y <= 0.0 or b.dir.is_equal_approx(from), "%s bends the ball right above the paddle" % id)
+				_check(not low or sim.ball_speed(b) == sim.ball_speed(), "%s changes the speed right above the paddle" % id)
+				path.append(b.pos)
+			_check(bent > 20.0 if id != "hiccup" else bent < 0.1 and fastest > 1.3, "%s: bent by %.0f degrees, %.2f times as fast" % [id, bent, fastest])
+			shapes.append(path)
+		if id != "hiccup":
+			# The way must not depend on the frame rate.
+			var slow_end := shapes[0][shapes[0].size() - 1].x
+			var quick_end := shapes[2][shapes[2].size() - 1].x
+			_check(absf(slow_end - quick_end) < 6.0, "%s: ends at %.1f or %.1f" % [id, slow_end, quick_end])
+	# The bot with one of them all the time on all handmade levels.
+	for index in 30:
+		var id: String = ["drunk", "draught", "hiccup", "paddle_slow", "paddle_fast"][index % 5]
+		var t := Tuning.new()
+		t.drop_chance = 0.0
+		var sim := GameSim.new()
+		sim.start(Level.load_file("res://data/levels/%02d.txt" % (index + 1)), t, 0, index, 0, index)
+		sim.god_mode = true
+		var bot := Bot.new()
+		var time := 0.0
+		var clean := true
+		var missed := 0
+		var saved := 0
+		while not sim.finished and time < 1200.0:
+			sim.effects[id] = 10.0 + fmod(time, 1.3)
+			if sim.has_stuck_ball():
+				sim.primary()
+			sim.step(1.0 / 60.0, bot.paddle_delta(sim, 1.0 / 60.0))
+			time += 1.0 / 60.0
+			for b in sim.balls:
+				clean = clean and b.pos.is_finite() and is_equal_approx(b.dir.length(), 1.0) and atan2(absf(b.dir.x), absf(b.dir.y)) <= limit
+				missed += int(b.pos.y > GameSim.PADDLE_Y + 15.0)
+			for e in sim.events:
+				saved += int(e.type == GameSim.Ev.PADDLE)
+			sim.events.clear()
+		_check(sim.finished, "level %d with %s is not finished" % [index + 1, id])
+		_check(clean, "level %d with %s: a ball flies too flat" % [index + 1, id])
+		print("  level %d, %s: %d s, %d saves, %d frames below the paddle" % [index + 1, id, time, saved, missed])
+
+
 ## The paddle never jumps when reversed or slippery controls start or end.
 func _controls() -> void:
-	for id: String in ["reversed", "slippery"]:
+	for id: String in ["reversed", "slippery", "paddle_fast", "paddle_slow"]:
 		var sim := _sim(["a" + ".".repeat(25)])
 		sim.god_mode = true
 		_throw(sim, Vector2(500, 200), Vector2(0.2, 1))
@@ -736,7 +812,7 @@ func _controls() -> void:
 		sim.step(1.0 / 60.0, 10.0)
 		if id == "reversed":
 			_check(is_equal_approx(sim.paddle_x, 320.0), "movement was not reversed")
-		else:
+		elif id == "slippery":
 			_check(sim.paddle_x > 330.0 and sim.paddle_x < 340.0, "slippery has no inertia")
 			for i in 90:
 				sim.step(1.0 / 60.0, 0.0)
@@ -753,7 +829,7 @@ func _controls() -> void:
 				before = sim.paddle_x
 				sim.step(1.0 / 60.0, 0.0)
 				_check(sim.paddle_x == before, "%s: jump at the end" % id)
-		_check(ended and largest <= 2.01, "%s: largest step %.2f px" % [id, largest])
+		_check(ended and largest <= 2.01 * maxf(sim.tuning.paddle_fast_factor if id == "paddle_fast" else 1.0, 1.0), "%s: largest step %.2f px" % [id, largest])
 
 
 func _typed(rows: PackedStringArray) -> GameSim:
@@ -858,7 +934,7 @@ func _items() -> void:
 	var seen := {}
 	for i in 2000:
 		seen[PowerUps.pick(rng, i % 2 == 0)] = true
-	_check(seen.size() == 21 and Art.ICONS.size() == 21 and PowerUps.LABELS.size() == 21, "power-up lists differ")
+	_check(seen.size() == 30 and Art.ICONS.size() == 30 and PowerUps.LABELS.size() == 30, "power-up lists differ")
 
 
 func _saving() -> void:

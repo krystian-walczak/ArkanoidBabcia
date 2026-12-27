@@ -5,16 +5,23 @@ extends RefCounted
 const GOOD: Dictionary[String, int] = {
 	"wide": 3, "multi": 3, "slow": 3, "big": 3, "laser": 3,
 	"sticky": 2, "pierce": 2, "floor": 2, "points": 2, "life": 1,
-	"ebony": 2, "serial": 2, "windue": 2, "print": 2, "foerter": 2}
+	"mahogany": 2, "serial": 2, "windue": 2, "print": 2, "foerter": 2}
 ## Family jokes that turn the ball into a huge picture.
 const JOKE_BALLS: Array[String] = ["serial", "windue", "foerter"]
 const BAD: Dictionary[String, int] = {
-	"narrow": 2, "fast": 2, "small": 2, "fewer": 2, "slippery": 1, "reversed": 1}
+	"narrow": 2, "fast": 2, "small": 2, "fewer": 2, "slippery": 1, "reversed": 1,
+	"drunk": 2, "hiccup": 1, "draught": 1, "shy": 1, "paddle_fast": 1, "paddle_slow": 1,
+	"crooked": 1, "papers": 1, "sleepless": 1}
+## Family jokes that only disturb the view, for a short time: see game/pranks.gd.
+const PRANKS: Array[String] = ["crooked", "papers", "sleepless"]
 ## Catching one while the other is active returns to normal.
 const OPPOSITE: Dictionary[String, String] = {
-	"wide": "narrow", "narrow": "wide", "slow": "fast", "fast": "slow", "big": "small", "small": "big"}
-## Only one of each group is active: the newer one replaces the older one.
-const GROUPS: Array[Array] = [["reversed", "slippery"], ["big", "small", "serial", "windue", "foerter"]]
+	"wide": "narrow", "narrow": "wide", "slow": "fast", "fast": "slow", "big": "small", "small": "big",
+	"paddle_fast": "paddle_slow", "paddle_slow": "paddle_fast"}
+## Only one of each group is active: the newer one replaces the older one. So there is never more than one thing wrong
+## with the paddle, with the flight of the ball and with the view, and no tilted screen with reversed controls.
+const GROUPS: Array[Array] = [["reversed", "slippery", "paddle_fast", "paddle_slow"], ["big", "small", "serial", "windue", "foerter"],
+	["drunk", "hiccup", "draught", "shy"], PRANKS, ["reversed", "crooked"]]
 const INSTANT: Array[String] = ["multi", "floor", "points", "life"]
 const LABELS: Dictionary[String, String] = {
 	"wide": "Szersza paletka!", "multi": "Więcej piłek!", "slow": "Wolniejsza piłka!",
@@ -23,7 +30,10 @@ const LABELS: Dictionary[String, String] = {
 	"life": "Dodatkowe życie!", "narrow": "Węższa paletka", "fast": "Szybsza piłka",
 	"small": "Mała piłka", "fewer": "Mniej punktów", "slippery": "Śliska paletka",
 	"reversed": "Odwrócone sterowanie!",
-	"ebony": "Hebanowe powietrze!", "serial": "Tureckie seriale!", "windue": "Windue!",
+	"drunk": "Pijana piłka!", "hiccup": "Piłka ma czkawkę!", "draught": "Przeciąg!", "shy": "Nieśmiała piłka!",
+	"paddle_fast": "Szybka paletka!", "paddle_slow": "Powolna paletka!",
+	"crooked": "Krzywo gadam!", "papers": "Weź mi tu zrób!", "sleepless": "Całą noc nie spałam!",
+	"mahogany": "Mahoniowe powietrze!", "serial": "Tureckie seriale!", "windue": "Windue!",
 	"print": "Tłusty wydruk!", "foerter": "Foerter!"}
 
 

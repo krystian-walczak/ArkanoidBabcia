@@ -4,6 +4,8 @@ extends Node
 enum State { MENU, PLAYING, PAUSED, LOST, WINNING, REWARD, ALBUM, INTRO, BLOCKS, LEVELS, MODES, BOARD, NAME }
 
 const GAME_SIZE := Vector2(640, 360)
+## A whole scale is used if it fills at least this share of what a free one would.
+const WHOLE_SCALE_FROM := 0.9
 const MAX_FRAME := 0.05
 const REWARD_DELAY := 1.8
 ## Simple graphics: from this clarity on the winning photo is shown sharp.
@@ -87,6 +89,12 @@ var _weather_picture := TextureRect.new()
 var _weather_viewport := SubViewport.new()
 var _border := Control.new()
 var _blend := CanvasItemMaterial.new()
+var _opaque := ShaderMaterial.new()
+## The same two for a scale that is not whole, a tilted screen or swapped colours.
+var _blend_exact := ShaderMaterial.new()
+var _opaque_exact := ShaderMaterial.new()
+var _pranks := Pranks.new()
+var _middle: CanvasLayer
 ## Simple graphics: the photo is drawn small, only when it changes, and goes below the blocks in the same 640x360 picture.
 ## So the screen is filled once, without mixing, instead of twice plus a blur of every pixel.
 var simple := false
@@ -251,6 +259,16 @@ func _build_scene() -> void:
 	viewport.add_child(_small_picture)
 	viewport.add_child(_small_texts)
 	viewport.add_child(view)
+	_pranks.font = screens.font
+	# The papers come out from behind the top edge and never cover the level and the points.
+	var below_top := Control.new()
+	below_top.position = Vector2(0, GameSim.TOP)
+	below_top.size = GAME_SIZE - below_top.position
+	below_top.clip_contents = true
+	below_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pranks.position = -below_top.position
+	below_top.add_child(_pranks)
+	viewport.add_child(below_top)
 	viewport.add_child(sandbox)
 	add_child(viewport)
 
@@ -285,6 +303,10 @@ func _build_scene() -> void:
 	_blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
 	_game_picture.material = _blend
 	_weather_picture.material = _blend
+	_opaque.shader = load("res://game/opaque.gdshader")
+	_blend_exact.shader = load("res://game/picture.gdshader")
+	_opaque_exact.shader = load("res://game/picture_opaque.gdshader")
+	_middle = middle
 	middle.add_child(_game_picture)
 	_border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -328,13 +350,9 @@ func _set_simple(on: bool) -> void:
 	_small_picture.visible = on
 	_game_viewport.transparent_bg = not on
 	if on:
-		var opaque := ShaderMaterial.new()
-		opaque.shader = load("res://game/opaque.gdshader")
-		_game_picture.material = opaque
 		_weather_picture.reparent(_game_viewport, false)
 		_game_viewport.move_child(_weather_picture, _small_picture.get_index() + 1)
 	else:
-		_game_picture.material = _blend
 		_weather_picture.reparent(_back, false)
 		_back.move_child(_weather_picture, _photo.get_index() + 1)
 	screens.move_texts_to(_small_texts if on else _back)
@@ -416,10 +434,19 @@ func _place_photo() -> void:
 	_photo.position = Vector2((window.x - _photo.size.x) * 0.5, window.y * 0.01 * _photo_shift).round()
 
 
+## Screen pixels for one game pixel. A whole number keeps every pixel equal, but on small or nearly square screens it
+## can waste half of the space. Then the game fills the width or height, see picture.gdshaderinc.
+static func game_factor(window: Vector2) -> float:
+	var full := minf(window.x / GAME_SIZE.x, window.y / GAME_SIZE.y)
+	var whole := floorf(full)
+	return whole if whole >= full * WHOLE_SCALE_FROM else maxf(full, 0.1)
+
+
 func _layout() -> void:
 	var window := Vector2(get_window().size)
-	var factor := maxf(1.0, floorf(minf(window.x / GAME_SIZE.x, window.y / GAME_SIZE.y)))
-	_game_rect = Rect2(((window - GAME_SIZE * factor) * 0.5).floor(), GAME_SIZE * factor)
+	var factor := game_factor(window)
+	var size := (GAME_SIZE * factor).floor()
+	_game_rect = Rect2(((window - size) * 0.5).floor(), size)
 	_weather_picture.position = Vector2.ZERO if simple else _game_rect.position
 	_weather_picture.size = GAME_SIZE if simple else _game_rect.size
 	_small_texts.scale = Vector2.ONE / factor
@@ -446,7 +473,47 @@ func _place_game_picture() -> void:
 	# The same part of the photo as in the full picture.
 	_small_photo.position = -part.position * GAME_SIZE / part.size
 	_small_photo.size = window * GAME_SIZE / part.size
+	_dress_picture()
 	_refresh_small_photo()
+
+
+## Chooses how the game picture is copied to the screen. The plain ways are the fastest and enough for most of the time.
+func _dress_picture() -> void:
+	var factor := _game_picture.size / GAME_SIZE
+	var exact := _small_wide or (factor == factor.floor() and _pranks.tilt == 0.0)
+	var negative := _pranks.negative
+	for picture: TextureRect in [_game_picture, _weather_picture]:
+		# With simple graphics the weather is already inside the game picture.
+		var inside := picture == _weather_picture and simple
+		var special := not inside and (not exact or negative > 0.0)
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if inside or exact else CanvasItem.TEXTURE_FILTER_LINEAR
+		if simple and not inside:
+			picture.material = _opaque_exact if special else _opaque
+		else:
+			picture.material = _blend_exact if special else _blend
+	for material: ShaderMaterial in [_blend_exact, _opaque_exact]:
+		material.set_shader_parameter("sharp", Vector2.ZERO if exact else factor)
+		material.set_shader_parameter("invert", negative)
+	# With simple graphics the photo is part of the game picture, which swaps all colours at once.
+	_photo_material.set_shader_parameter("invert", 0.0 if simple else negative)
+
+
+## The jokes that disturb the view. They belong to the running game: menus stay straight and in their own colours.
+func _update_pranks(dt: float) -> void:
+	var before := Vector2(_pranks.tilt, _pranks.negative)
+	if state == State.PLAYING:
+		_pranks.animate(dt, sim.effects, tuning)
+	elif state != State.PAUSED:
+		_pranks.clear()
+	if before == Vector2(_pranks.tilt, _pranks.negative):
+		return
+	var window := Vector2(get_window().size)
+	var turned := _pranks.transform_for(window, _game_rect.size)
+	_back.transform = turned
+	_middle.transform = turned
+	screens.set_hud_transform(turned)
+	_dress_picture()
+	_border.queue_redraw()
 
 
 ## Checkered bevelled border around the playfield on screens that are not a multiple of 640x360.
@@ -459,13 +526,13 @@ func _draw_border() -> void:
 	for area in areas:
 		if not area.has_area():
 			continue
-		_border.draw_rect(area, Color("141a34"))
+		_border.draw_rect(area, _pranks.color(Color("141a34")))
 		var cell := 24.0
 		for y in range(floori(area.position.y / cell), ceili(area.end.y / cell)):
 			for x in range(floori(area.position.x / cell), ceili(area.end.x / cell)):
 				if (x + y) % 2 == 0:
-					_border.draw_rect(Rect2(x * cell, y * cell, cell, cell).intersection(area), Color("1c2446"))
-	_border.draw_rect(r.grow(2), Color("66789f"), false, 4.0)
+					_border.draw_rect(Rect2(x * cell, y * cell, cell, cell).intersection(area), _pranks.color(Color("1c2446")))
+	_border.draw_rect(r.grow(2), _pranks.color(Color("66789f")), false, 4.0)
 
 
 func _is_endless() -> bool:
@@ -501,6 +568,7 @@ func start_level(in_sandbox: bool = false) -> void:
 		run.apply(sim)
 	_message_time = 0.0
 	weather.strength = 0.0
+	_pranks.stop()
 	confetti.clear()
 	view.show_sim(sim)
 	_clarity = tuning.clarity(0.0)
@@ -713,7 +781,7 @@ func _input(event: InputEvent) -> void:
 			_use_pad(false)
 	if sandboxing and state == State.PLAYING and not gm.visible:
 		var at := (get_viewport().get_mouse_position() if not event is InputEventMouse else (event as InputEventMouse).position)
-		if sandbox.handle(event, (at - _game_rect.position) * GAME_SIZE.x / _game_rect.size.x):
+		if sandbox.handle(event, (_middle.transform.affine_inverse() * at - _game_rect.position) * GAME_SIZE.x / _game_rect.size.x):
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventMouseMotion:
@@ -879,6 +947,7 @@ func _process(delta: float) -> void:
 			_set_state(State.REWARD)
 	view.animate(dt)
 	_update_weather(dt)
+	_update_pranks(dt)
 	if library.poll():
 		_take_photo()
 		if state == State.ALBUM and not _album_photo:
@@ -913,7 +982,7 @@ func _play(dt: float) -> void:
 
 
 func _update_weather(dt: float) -> void:
-	weather.animate(dt, sim.effects.has("ebony"))
+	weather.animate(dt, sim.effects.has("mahogany"))
 	var on := weather.strength > 0.0 and view.visible
 	_weather_picture.visible = on
 	_weather_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED

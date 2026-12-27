@@ -11,6 +11,11 @@ const BLOCKS_PER_PAGE := 6
 ## Screens that remember the chosen button for the controller. The others start at the most useful one.
 const REMEMBERED: Array[String] = ["menu", "modes", "settings", "pause", "album"]
 
+## Screens that already use the whole width. The others are shown larger on narrow windows, like the nearly square
+## second screen of a handheld.
+const WIDE: Array[String] = ["levels", "album", "board", "blocks", "reward"]
+const NARROW_WINDOW_ZOOM := 1.25
+
 const TEXT := Color("fff8e8")
 const INK := Color("0a0a18")
 
@@ -58,7 +63,7 @@ func _ready() -> void:
 
 func layout(window: Vector2, p_game_rect: Rect2) -> void:
 	_window = window
-	ui_scale = minf(window.x / 1920.0, window.y / 1080.0)
+	ui_scale = _scale_for("")
 	game_rect = p_game_rect
 	theme = _make_theme(fat_font if _text_scale > 1.0 else font)
 	_hint.theme = theme
@@ -81,6 +86,12 @@ func layout(window: Vector2, p_game_rect: Rect2) -> void:
 	open(_kind, _data)
 
 
+func _scale_for(kind: String) -> float:
+	# Fat texts need the room themselves.
+	var zoom := 1.0 if kind == "" or kind in WIDE else maxf(NARROW_WINDOW_ZOOM / _text_scale, 1.0)
+	return minf(_window.x / 1920.0 * zoom, _window.y / 1080.0)
+
+
 ## Above 1 all texts are fat and larger.
 func set_text_scale(value: float) -> void:
 	if value != _text_scale:
@@ -93,6 +104,13 @@ func set_hud(show_it: bool, level_text: String, points: int, hint: String) -> vo
 	_level_label.text = level_text
 	_score_label.text = Polish.points(points)
 	_hint.text = hint
+
+
+## Tilts the texts around the game together with it. The menus stay straight.
+func set_hud_transform(value: Transform2D) -> void:
+	_hud.rotation = value.get_rotation()
+	_hud.scale = value.get_scale()
+	_hud.position = value.origin
 
 
 func set_message(text: String, good: bool, large: bool = false) -> void:
@@ -119,9 +137,11 @@ func open(kind: String, data: Dictionary = {}) -> void:
 	if _content:
 		_content.queue_free()
 		_content = null
+	ui_scale = _scale_for(kind)
 	if kind == "":
 		return
 	_content = Control.new()
+	_content.theme = _make_theme(fat_font if _text_scale > 1.0 else font)
 	_content.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(_content)
 	match kind:
