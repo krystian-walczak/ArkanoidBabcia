@@ -55,6 +55,10 @@ Release: raise `config/version` in `project.godot`, commit, run `tools/build_rel
 photos), test the zip, then `gh release create v1.1.0 <zip>`. Every installed game then updates itself, so publish only tested builds.
 Tag, `config/version` and zip name must match, or the updater ignores the release.
 
+Building in the cloud (Linux) works too: `--export-release Windows` with the official templates gives the same files, `tapeta.exe` comes from the last
+release while `tools/tapeta.cs` is unchanged. Wine can test it, also a real update from an old version: start it with a clean environment (`env -i`)
+and a virtual display. Ubuntu's Wine 9 crashes in `VirtualProtect` at the start of Godot games, a fault of that Wine, not of the game.
+
 Level overview: `--script res://tools/contact_sheet.gd -- C:/full/path/docs/levels.png` (needs a window). Add a first level
 number, such as 31, to see generated ones.
 Chains of every level: `--headless --script res://tools/chain_report.gd`; its table is in `docs/LEVELS.md`. The rules for
